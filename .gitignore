@@ -6,3 +6,4 @@ venv/
 *.log
 *.onnx
 *.wav
+.karp-inspector/
