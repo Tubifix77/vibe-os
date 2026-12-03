@@ -12,6 +12,14 @@ from vibe_os.stt import _command_after_wake
 
 
 class WakePhraseCarryOverTests(unittest.TestCase):
+    def setUp(self):
+        self._saved_porcupine_engine = stt._porcupine_engine
+        stt._porcupine_engine = None
+
+    def tearDown(self):
+        stt._close_porcupine_engine()
+        stt._porcupine_engine = self._saved_porcupine_engine
+
     def test_command_after_wake_phrase_is_preserved(self):
         self.assertEqual(
             _command_after_wake("Computer, open the browser"),
@@ -201,6 +209,8 @@ class WakePhraseCarryOverTests(unittest.TestCase):
             input_stream.return_value.__enter__.return_value = object()
             self.assertTrue(stt._wait_for_wake_porcupine(engine))
         self.assertEqual(engine.processed_lengths, [512] * 4)
+        self.assertFalse(getattr(engine, "deleted", False))
+        stt._close_porcupine_engine(engine)
         self.assertTrue(engine.deleted)
         self.assertAlmostEqual(stt.get_last_metrics()["porcupine_cpu_seconds"], 0.4)
         self.assertEqual(stt._pending_command_audio.size, 8 * 1600)
@@ -213,19 +223,25 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         with patch.dict(stt.os.environ, {"PICOVOICE_ACCESS_KEY": ""}):
             self.assertIsNone(stt._get_porcupine())
 
-    def test_porcupine_initializes_the_builtin_computer_keyword(self):
-        engine = SimpleNamespace(sample_rate=stt.RATE, frame_length=512)
+    def test_porcupine_initializes_once_and_reuses_the_builtin_keyword_engine(self):
+        engine = SimpleNamespace(
+            sample_rate=stt.RATE, frame_length=512, delete=Mock()
+        )
         create = Mock(return_value=engine)
         module = SimpleNamespace(create=create)
         with patch.dict(stt.os.environ, {"PICOVOICE_ACCESS_KEY": "test-key", "PICOVOICE_SENSITIVITY": "0.5"}), patch.dict(
             sys.modules, {"pvporcupine": module}
         ):
             self.assertIs(stt._get_porcupine(), engine)
+            self.assertIs(stt._get_porcupine(), engine)
         create.assert_called_once_with(
             access_key="test-key",
             keywords=[stt.WAKE_WORD],
             sensitivities=[0.5],
         )
+        engine.delete.assert_not_called()
+        stt._close_porcupine_engine()
+        engine.delete.assert_called_once_with()
 
     def test_porcupine_non_finite_sensitivity_uses_safe_default(self):
         for configured in ("nan", "inf", "-inf"):
@@ -246,6 +262,7 @@ class WakePhraseCarryOverTests(unittest.TestCase):
                     keywords=[stt.WAKE_WORD],
                     sensitivities=[0.5],
                 )
+                stt._close_porcupine_engine()
 
     def test_porcupine_releases_engine_when_frame_length_is_invalid(self):
         for frame_length in (0, -1, 512.0, 512.5, True):
