@@ -228,6 +228,11 @@ impl FrameBuffer {
         frames
     }
 
+    /// Drain the final incomplete frame without discarding its samples.
+    pub fn take_pending(&mut self) -> Vec<f32> {
+        self.pending.drain(..).collect()
+    }
+
     pub fn pending_samples(&self) -> usize { self.pending.len() }
 }
 
@@ -549,6 +554,15 @@ mod tests {
             vec![vec![1.0, 2.0, 3.0, 4.0], vec![5.0, 6.0, 7.0, 8.0]]
         );
         assert_eq!(buffer.pending_samples(), 0);
+    }
+
+    #[test]
+    fn frame_buffer_can_drain_final_incomplete_frame() {
+        let mut buffer = FrameBuffer::new(4).unwrap();
+        assert_eq!(buffer.push(&[1.0, 2.0, 3.0]), Vec::<Vec<f32>>::new());
+        assert_eq!(buffer.take_pending(), vec![1.0, 2.0, 3.0]);
+        assert_eq!(buffer.pending_samples(), 0);
+        assert!(buffer.take_pending().is_empty());
     }
 
     #[test]
