@@ -310,6 +310,8 @@ def _command_after_wake(transcript):
 
 def record_chunk(duration):
     """Compatibility helper: record a fixed duration using a streaming input."""
+    if isinstance(duration, (str, bytes, bool, np.bool_)):
+        raise ValueError("recording duration must be a finite non-negative number")
     try:
         duration_seconds = float(duration)
     except (TypeError, ValueError, OverflowError) as exc:
