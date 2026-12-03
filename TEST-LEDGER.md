@@ -7,12 +7,12 @@ This is the single checklist for validation still owed. Items are intentionally 
 Run from the repository root using `scripts/validate_local.ps1`. OpenCode should fix genuine failures, add regression coverage where needed, and rerun the complete script. Do not weaken or delete tests to obtain a pass.
 
 - [ ] Python syntax compilation (`compileall`)
-- [ ] Python regression suite (currently 42 tests: STT, Rust adapter, parser, configuration)
+- [ ] Python regression suite (currently 43 tests: STT, Rust adapter, parser, configuration)
 - [ ] Rust formatting (`cargo fmt`, as run by the local validation script)
 - [ ] Rust unit suite (currently 20 tests across the library and CLI: resampling, duration, chunk invariance, bounded history, filtering, frame buffering, level measurement, segmentation, non-finite sample handling, terminal stream finalization, speech-threshold validation, fragmented stdin framing, and malformed trailing input)
 - [ ] Rust release build (`cargo build --release`)
 - [ ] Real executable smoke test (`scripts/test_rust_sidecar.py`, automatically run by the local validation script)
-- [ ] Confirm the Python suite still passes with the Rust executable absent (SciPy default/fallback)
+- [ ] Confirm the Python suite still passes with the Rust executable absent (SciPy default/fallback; explicit regression test guards the default)
 - [ ] Confirm the Python suite still passes with a built Rust executable available, without changing the default backend
 - [ ] Record Python, Rust/Cargo, OS, exact commands, exit codes, and any warnings in the validation report
 
