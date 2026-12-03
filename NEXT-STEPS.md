@@ -49,6 +49,7 @@ Use **openWakeWord** for local wake-word detection instead of repeatedly transcr
 
 - Start with a supported pre-trained wake-word model if it fits the desired activation phrase.
 - Verify whether "Computer" is available as a suitable model; if not, evaluate training/custom-model options or another wake-word engine.
+- A community "Computer" model is listed at [openWakeWord's model library](https://openwakeword.com/library/2333), but its published benchmark reports 55.6% recall and 6.37 false activations per hour at threshold 0.5. Do not adopt it as-is; that miss/false-trigger rate is not a good replacement for the current wake path.
 - Keep wake detection independent of the command transcription model.
 - Add a confidence threshold and a short cooldown to reduce false activations and repeated triggers.
 
@@ -200,7 +201,7 @@ Decide whether the long-term target is the old laptop or a newer machine. This d
 - Replaced general-purpose resampling with `scipy.signal.resample_poly` for the fixed 44.1 kHz to 16 kHz conversion.
 - Kept the existing `Computer` wake phrase, Tiny/Base Whisper model choices, CPU int8 configuration, English transcription, 0.02 threshold, 1.5-second command silence setting, and 15-second command cap.
 - Fixed the wake-to-command hand-off: if the user says "Computer, do this" in one uninterrupted utterance, the wake listener retains that audio and the existing Base model transcribes it as the command. This avoids both losing the command and waiting for a second utterance.
-- Added unit regression tests for wake-phrase parsing and the inline-audio hand-off in `tests/test_stt.py`.
+- Added unit regression tests for wake-phrase parsing, inline-audio hand-off, and command-capture pre-roll/silence boundaries in `tests/test_stt.py`.
 
 ### Validation still required
 
