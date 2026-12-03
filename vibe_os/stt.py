@@ -31,7 +31,7 @@ PRE_ROLL_FRAMES = 3
 
 _wake_model = None
 _cmd_model = None
-_pending_command_text = ""
+_pending_command_audio = None
 
 
 def _get_wake_model():
@@ -140,7 +140,7 @@ def wait_for_wake():
     If the user says "Computer, do something" without pausing, retain the
     recognized words after the wake phrase for listen_command().
     """
-    global _pending_command_text
+    global _pending_command_audio
     model = _get_wake_model()
     pre_roll = deque(maxlen=PRE_ROLL_FRAMES)
     candidate = []
@@ -179,7 +179,11 @@ def wait_for_wake():
                 audio = np.concatenate(candidate).astype(np.float32, copy=False)
                 heard = transcribe(audio, model)
                 if WAKE_WORD in heard.lower():
-                    _pending_command_text = _command_after_wake(heard)
+                    # Retain the captured audio when a command followed the
+                    # wake phrase, so the more accurate Base model can decode it.
+                    _pending_command_audio = (
+                        audio.copy() if _command_after_wake(heard) else None
+                    )
                     print("Wake word detected.", flush=True)
                     return True
                 candidate = []
@@ -191,24 +195,16 @@ def wait_for_wake():
 
 def listen_command():
     """Record and transcribe a command after the wake phrase."""
-    global _pending_command_text
-    pending = _pending_command_text
-    _pending_command_text = ""
-
-    # wait_for_wake() already waited for the phrase to end and transcribed
-    # the complete utterance. Do not open the microphone and wait again when
-    # the user supplied the command in the same breath.
-    if pending:
-        return pending
+    global _pending_command_audio
+    pending_audio = _pending_command_audio
+    _pending_command_audio = None
 
     model = _get_cmd_model()
+    if pending_audio is not None:
+        # The wake listener already captured the full "Computer, ..." utterance.
+        # Re-decode it with Base rather than waiting for another utterance or
+        # using Tiny's lower-accuracy wake transcript as the final command.
+        return transcribe(pending_audio, model)
+
     audio = record_until_silence()
     return transcribe(audio, model)
-
-
-if __name__ == "__main__":
-    print("Say 'Computer' to activate...")
-    wait_for_wake()
-    print("Speak your command...")
-    command = listen_command()
-    print(f"You said: {command}")
