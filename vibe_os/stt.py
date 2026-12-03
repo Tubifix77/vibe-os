@@ -8,6 +8,7 @@ First incremental voice-pipeline refactor:
 - Use polyphase resampling, which is more efficient for this fixed rate ratio.
 """
 
+import os
 import re
 from collections import deque
 
@@ -33,6 +34,44 @@ _wake_model = None
 _cmd_model = None
 _pending_command_audio = None
 _audio_overflow_warning_emitted = False
+
+
+def _get_porcupine():
+    """Create the optional on-device Porcupine engine when configured."""
+    access_key = os.environ.get("PICOVOICE_ACCESS_KEY", "").strip()
+    if not access_key:
+        return None
+
+    try:
+        import pvporcupine
+    except ImportError:
+        print(
+            "Picovoice key is set but pvporcupine is not installed; "
+            "falling back to Whisper Tiny.",
+            flush=True,
+        )
+        return None
+
+    try:
+        engine = pvporcupine.create(
+            access_key=access_key,
+            keywords=[WAKE_WORD],
+        )
+        if engine.sample_rate != RATE:
+            engine.delete()
+            print(
+                "Porcupine sample rate is incompatible with the audio pipeline; "
+                "falling back to Whisper Tiny.",
+                flush=True,
+            )
+            return None
+        return engine
+    except Exception as exc:
+        print(
+            f"Could not initialize Porcupine ({exc}); falling back to Whisper Tiny.",
+            flush=True,
+        )
+        return None
 
 
 def _get_wake_model():
@@ -139,14 +178,76 @@ def transcribe(audio, model):
     return " ".join(segment.text for segment in segments).strip()
 
 
-def wait_for_wake():
-    """Wait for the existing 'Computer' wake phrase, transcribing speech only.
+def _wait_for_wake_porcupine(engine):
+    """Run Porcupine on 16 kHz frames and preserve the utterance after detection."""
+    global _pending_command_audio
+    history = deque(maxlen=10)  # one second of pre-roll at 100 ms per frame
+    audio_buffer = np.zeros(0, dtype=np.int16)
+    silence_limit = int(round(WAKE_SILENCE / FRAME_SECONDS))
+    max_frames = int(round(MAX_LISTEN / FRAME_SECONDS))
 
-    If the user says "Computer, do something" without pausing, retain the
-    recognized words after the wake phrase for listen_command().
+    print("Listening for wake word: Computer (Porcupine)", flush=True)
+    try:
+        with sd.InputStream(
+            samplerate=MIC_RATE, channels=1, dtype="float32"
+        ) as stream:
+            while True:
+                audio = _read_frame(stream)
+                history.append(audio.copy())
+                pcm = np.clip(
+                    np.rint(audio * 32767.0), -32768, 32767
+                ).astype(np.int16)
+                audio_buffer = np.concatenate((audio_buffer, pcm))
+
+                detected = False
+                while audio_buffer.size >= engine.frame_length:
+                    pcm_frame = audio_buffer[:engine.frame_length]
+                    audio_buffer = audio_buffer[engine.frame_length:]
+                    if engine.process(pcm_frame.tolist()) >= 0:
+                        detected = True
+                        break
+
+                if not detected:
+                    continue
+
+                captured = list(history)
+                silent_frames = 0
+                remaining_frames = max(0, max_frames - len(captured))
+                for _ in range(remaining_frames):
+                    if silent_frames >= silence_limit:
+                        break
+                    frame = _read_frame(stream)
+                    captured.append(frame)
+                    if _peak(frame) >= SILENCE_THRESHOLD:
+                        silent_frames = 0
+                    else:
+                        silent_frames += 1
+
+                _pending_command_audio = np.concatenate(captured).astype(
+                    np.float32, copy=False
+                )
+                print("Wake word detected.", flush=True)
+                return True
+    finally:
+        try:
+            engine.delete()
+        except Exception:
+            pass
+
+
+def wait_for_wake():
+    """Wait for the existing 'Computer' wake phrase.
+
+    Uses optional on-device Porcupine when PICOVOICE_ACCESS_KEY is configured;
+    otherwise retains the existing Whisper Tiny speech-gated wake detector.
+    Audio following the wake phrase is retained for Base command transcription.
     """
     global _pending_command_audio
     _pending_command_audio = None
+    porcupine = _get_porcupine()
+    if porcupine is not None:
+        return _wait_for_wake_porcupine(porcupine)
+
     model = _get_wake_model()
     pre_roll = deque(maxlen=PRE_ROLL_FRAMES)
     candidate = []
