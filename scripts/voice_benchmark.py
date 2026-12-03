@@ -206,6 +206,7 @@ def summarize_interactions(results):
         "wake_model_load_seconds",
         "command_model_load_seconds",
         "command_capture_seconds",
+        "command_endpoint_delay_seconds",
         "command_audio_seconds",
         "command_transcription_seconds",
         "resampling_seconds",
