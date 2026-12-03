@@ -463,6 +463,15 @@ mod tests {
     }
 
     #[test]
+    fn preserves_dc_level_after_filter_settling() {
+        let input = vec![0.25_f32; 44_100];
+        let mut resampler = StreamingResampler::new(44_100, 16_000).unwrap();
+        let mut output = resampler.push(&input);
+        output.extend(resampler.finish());
+        assert!(output[100..].iter().all(|sample| (*sample - 0.25).abs() < 1.0e-4));
+    }
+
+    #[test]
     fn preserves_passband_sine_level() {
         let input = sine_wave(44_100, 1_000.0, 1.0);
         let mut resampler = StreamingResampler::new(44_100, 16_000).unwrap();
