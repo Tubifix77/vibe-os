@@ -445,6 +445,16 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         finally:
             stt._wake_model = old_model
 
+    def test_warm_wake_model_cycle_does_not_report_a_cold_load(self):
+        old_model = stt._wake_model
+        try:
+            stt._wake_model = object()
+            stt._reset_metrics("test")
+            stt._get_wake_model()
+            self.assertIsNone(stt.get_last_metrics()["wake_model_load_seconds"])
+        finally:
+            stt._wake_model = old_model
+
     def test_command_model_load_time_is_recorded_only_when_model_is_created(self):
         old_model = stt._cmd_model
         try:
