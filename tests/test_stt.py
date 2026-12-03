@@ -590,6 +590,30 @@ class WakePhraseCarryOverTests(unittest.TestCase):
                 self.assertEqual(stream.asserted_frames, expected_frames)
                 scipy_resample.assert_not_called()
 
+    def test_scipy_resampling_reuses_cached_filter_without_changing_output(self):
+        source = np.linspace(-0.9, 0.9, 4410, dtype=np.float32)
+        expected = stt.resample_poly(source, 160, 441)
+        cached_filter = stt._SCIPY_RESAMPLE_FILTER.copy()
+
+        class FakeStream:
+            def read(self, frames):
+                return source.reshape(-1, 1).copy(), False
+
+        with patch.dict(stt.os.environ, {}, clear=True), patch.object(
+            stt, "resample_poly", wraps=stt.resample_poly
+        ) as resample:
+            first = stt._read_frame(FakeStream())
+            second = stt._read_frame(FakeStream())
+
+        np.testing.assert_array_equal(first, expected)
+        np.testing.assert_array_equal(second, expected)
+        self.assertEqual(resample.call_count, 2)
+        for call_args in resample.call_args_list:
+            supplied_filter = call_args.kwargs["window"]
+            np.testing.assert_array_equal(supplied_filter, cached_filter)
+            self.assertIsNot(supplied_filter, stt._SCIPY_RESAMPLE_FILTER)
+        np.testing.assert_array_equal(stt._SCIPY_RESAMPLE_FILTER, cached_filter)
+
     def test_audio_frame_resamples_from_44100_to_16000(self):
         class FakeStream:
             def read(self, frames):
