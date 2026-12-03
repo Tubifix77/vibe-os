@@ -26,7 +26,9 @@ pub struct StreamingResampler {
     samples: VecDeque<f32>,
     base_index: i64,
     total_input: u64,
-    next_output: u64,
+    next_center: u64,
+    phase_remainder: u64,
+    phase_index: usize,
     radius: i64,
     // Coefficients repeat with the rational resampling phase. Precomputing
     // them removes 65 window/sinc/trigonometric evaluations per output sample.
@@ -82,7 +84,9 @@ impl StreamingResampler {
             samples: VecDeque::new(),
             base_index: 0,
             total_input: 0,
-            next_output: 0,
+            next_center: 0,
+            phase_remainder: 0,
+            phase_index: 0,
             radius,
             kernel_phases,
             finished: false,
@@ -124,13 +128,8 @@ impl StreamingResampler {
     fn produce(&mut self, final_limit: Option<u64>) -> Vec<f32> {
         let mut output = Vec::new();
         loop {
-            let numerator = self.next_output as u128 * self.input_rate as u128;
-            let denominator = self.output_rate as u128;
-            let center = (numerator / denominator) as i64;
-            // The compact table is indexed by the output phase-cycle
-            // position, not by the raw numerator remainder (which can be
-            // much larger than the number of unique phases).
-            let phase = (self.next_output % self.kernel_phases.len() as u64) as usize;
+            let center = self.next_center as i64;
+            let phase = self.phase_index;
 
             // Causal FIR: center the kernel radius samples behind the current
             // input position. The precomputed phase kernel keeps this suitable
@@ -146,12 +145,19 @@ impl StreamingResampler {
                 value += self.sample_at(filter_start + offset as i64) * weight;
             }
             output.push(value.clamp(-1.0, 1.0) as f32);
-            self.next_output += 1;
+
+            // Advance the rational input position using integer remainder
+            // accumulation. This avoids a 128-bit multiply/divide per sample.
+            let phase_accumulator = self.phase_remainder + self.input_rate as u64;
+            self.next_center += phase_accumulator / self.output_rate as u64;
+            self.phase_remainder = phase_accumulator % self.output_rate as u64;
+            self.phase_index += 1;
+            if self.phase_index == self.kernel_phases.len() {
+                self.phase_index = 0;
+            }
         }
 
-        let next_numerator = self.next_output as u128 * self.input_rate as u128;
-        let next_center = (next_numerator / self.output_rate as u128) as i64;
-        let keep_from = (next_center - 2 * self.radius - 1).max(0);
+        let keep_from = (self.next_center as i64 - 2 * self.radius - 1).max(0);
         while self.base_index < keep_from && !self.samples.is_empty() {
             self.samples.pop_front();
             self.base_index += 1;
@@ -377,6 +383,9 @@ mod tests {
         assert_eq!(output.len(), 16_000);
         assert!(output.iter().all(|sample| sample.is_finite()));
         assert!(resampler.kernel_phases.iter().all(|phase| phase.len() == 65));
+        assert_eq!(resampler.next_center, 44_100);
+        assert_eq!(resampler.phase_remainder, 0);
+        assert_eq!(resampler.phase_index, 0);
     }
 
     #[test]
