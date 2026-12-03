@@ -1,6 +1,7 @@
 """Tests for the optional Rust audio sidecar adapter."""
 
 import io
+import subprocess
 import unittest
 from unittest.mock import Mock, patch
 
@@ -50,6 +51,15 @@ class FakeProcess:
     def kill(self):
         self.killed = True
         self.returncode = -9
+
+
+class StuckProcess(FakeProcess):
+    def wait(self, timeout=None):
+        if not self.killed:
+            raise subprocess.TimeoutExpired("vibeos-audio", timeout)
+        self.waited = True
+        self.returncode = 0
+        return 0
 
 
 class RustAudioAdapterTests(unittest.TestCase):
@@ -129,6 +139,22 @@ class RustAudioAdapterTests(unittest.TestCase):
         self.assertTrue(process.waited)
         with self.assertRaises(RuntimeError):
             converter.__enter__()
+
+    @patch("vibe_os.rust_audio.atexit.register")
+    @patch("vibe_os.rust_audio.subprocess.Popen")
+    @patch("vibe_os.rust_audio.Path.is_file", return_value=True)
+    def test_close_kills_sidecar_when_graceful_shutdown_times_out(
+        self, _is_file, popen, _register
+    ):
+        process = StuckProcess(b"")
+        popen.return_value = process
+        converter = RustAudioResampler(44_100)
+
+        converter.close()
+
+        self.assertTrue(converter.closed)
+        self.assertTrue(process.killed)
+        self.assertTrue(process.waited)
 
     @patch("vibe_os.rust_audio.atexit.register")
     @patch("vibe_os.rust_audio.subprocess.Popen")
