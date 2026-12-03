@@ -30,6 +30,7 @@ class VoiceBenchmarkTests(unittest.TestCase):
         self.assertEqual(result["command"], "open browser")
         self.assertEqual(result["wake_wait_seconds"], 1.0)
         self.assertGreaterEqual(result["interaction_elapsed_seconds"], 0.0)
+        self.assertGreaterEqual(result["interaction_process_cpu_seconds"], 0.0)
 
     def test_hardware_metadata_records_default_microphone_without_secrets(self):
         device = {
