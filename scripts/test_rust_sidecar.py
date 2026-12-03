@@ -172,6 +172,8 @@ def run_python_adapter_smoke():
                 )
             if not np.all(np.isfinite(output_48k)):
                 raise RuntimeError("Python adapter returned non-finite 48 kHz output")
+            if np.any(np.abs(output_48k) > 1.0):
+                raise RuntimeError("Python adapter returned out-of-range 48 kHz output")
         finally:
             converter_48k.close()
 
@@ -188,6 +190,10 @@ def run_python_adapter_smoke():
                 if not np.all(np.isfinite(boundary_output)):
                     raise RuntimeError(
                         f"Python adapter returned non-finite output at {input_rate} Hz"
+                    )
+                if np.any(np.abs(boundary_output) > 1.0):
+                    raise RuntimeError(
+                        f"Python adapter returned out-of-range output at {input_rate} Hz"
                     )
             finally:
                 converter_boundary.close()
