@@ -121,6 +121,12 @@ class RustAudioResampler:
             except OSError:
                 pass
             self.process.wait()
+        finally:
+            if self.process.stdout:
+                try:
+                    self.process.stdout.close()
+                except (OSError, ValueError):
+                    pass
 
 
 def create_resampler(input_rate: int, output_rate: int = 16_000):
