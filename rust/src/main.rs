@@ -15,6 +15,36 @@ fn parse_input_rate() -> Result<u32, String> {
     }
 }
 
+/// Decode complete little-endian f32 values while retaining a fragmented tail.
+fn decode_samples(carry: &mut Vec<u8>, bytes: &[u8]) -> Vec<f32> {
+    carry.extend_from_slice(bytes);
+    let complete_bytes = carry.len() / 4 * 4;
+    let samples = carry[..complete_bytes]
+        .chunks_exact(4)
+        .map(|sample_bytes| {
+            f32::from_le_bytes([
+                sample_bytes[0],
+                sample_bytes[1],
+                sample_bytes[2],
+                sample_bytes[3],
+            ])
+        })
+        .collect();
+    carry.drain(..complete_bytes);
+    samples
+}
+
+fn validate_complete_input(carry: &[u8]) -> io::Result<()> {
+    if carry.is_empty() {
+        Ok(())
+    } else {
+        Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "input ended with an incomplete f32 sample",
+        ))
+    }
+}
+
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let input_rate = parse_input_rate().map_err(|message| {
         io::Error::new(io::ErrorKind::InvalidInput, message)
@@ -34,27 +64,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     loop {
         let count = reader.read(&mut bytes)?;
         if count == 0 { break; }
-        carry.extend_from_slice(&bytes[..count]);
-        let complete_bytes = carry.len() / 4 * 4;
-        let mut input = Vec::with_capacity(complete_bytes / 4);
-        for sample_bytes in carry[..complete_bytes].chunks_exact(4) {
-            input.push(f32::from_le_bytes([
-                sample_bytes[0], sample_bytes[1], sample_bytes[2], sample_bytes[3],
-            ]));
-        }
-        carry.drain(..complete_bytes);
+        let input = decode_samples(&mut carry, &bytes[..count]);
         for sample in resampler.push(&input) {
             writer.write_all(&sample.to_le_bytes())?;
         }
         writer.flush()?;
     }
 
-    if !carry.is_empty() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "input ended with an incomplete f32 sample",
-        ).into());
-    }
+    validate_complete_input(&carry)?;
     for sample in resampler.finish() {
         writer.write_all(&sample.to_le_bytes())?;
     }
@@ -66,5 +83,38 @@ fn main() {
     if let Err(error) = run() {
         eprintln!("vibeos-audio: {error}");
         std::process::exit(2);
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decodes_little_endian_samples_across_fragmented_reads() {
+        let expected = [0.25_f32, -0.5_f32];
+        let mut bytes = Vec::new();
+        for sample in expected {
+            bytes.extend_from_slice(&sample.to_le_bytes());
+        }
+
+        let mut carry = Vec::new();
+        assert!(decode_samples(&mut carry, &bytes[..3]).is_empty());
+        assert_eq!(carry.len(), 3);
+
+        let decoded = decode_samples(&mut carry, &bytes[3..]);
+        assert_eq!(decoded, expected);
+        assert!(carry.is_empty());
+        assert!(validate_complete_input(&carry).is_ok());
+    }
+
+    #[test]
+    fn rejects_incomplete_float_at_end_of_input() {
+        let mut carry = Vec::new();
+        assert!(decode_samples(&mut carry, &[0x00, 0x00, 0x80]).is_empty());
+        let error = validate_complete_input(&carry).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert!(error.to_string().contains("incomplete f32 sample"));
     }
 }
