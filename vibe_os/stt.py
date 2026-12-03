@@ -351,7 +351,13 @@ def wait_for_wake():
     porcupine = _get_porcupine()
     if porcupine is not None:
         _reset_metrics("porcupine")
-        return _wait_for_wake_porcupine(porcupine)
+        try:
+            return _wait_for_wake_porcupine(porcupine)
+        except Exception as exc:
+            print(
+                f"Porcupine runtime failed ({exc}); falling back to Whisper Tiny.",
+                flush=True,
+            )
 
     _reset_metrics("whisper-tiny")
     model = _get_wake_model()
