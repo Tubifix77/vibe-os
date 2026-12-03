@@ -275,11 +275,13 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         try:
             stt._vad = None
             stt._vad_initialized = False
+            stt._reset_metrics("test")
             with patch.dict(stt.os.environ, {"VIBEOS_VAD": "webrtcvad"}), patch.dict(
                 sys.modules, {"webrtcvad": None}
             ):
                 self.assertIsNone(stt._get_vad())
             self.assertTrue(stt._vad_initialized)
+            self.assertEqual(stt.get_last_metrics()["vad_backend"], "amplitude")
             self.assertTrue(stt._is_speech(np.full(1600, 0.03, dtype=np.float32)))
         finally:
             stt._vad, stt._vad_initialized = old_vad, old_initialized
@@ -291,6 +293,7 @@ class WakePhraseCarryOverTests(unittest.TestCase):
                 with self.subTest(configured=configured):
                     stt._vad = None
                     stt._vad_initialized = False
+                    stt._reset_metrics("test")
                     vad_instance = object()
                     module = SimpleNamespace(Vad=Mock(return_value=vad_instance))
                     with patch.dict(
@@ -301,7 +304,9 @@ class WakePhraseCarryOverTests(unittest.TestCase):
                         },
                     ), patch.dict(sys.modules, {"webrtcvad": module}):
                         self.assertIs(stt._get_vad(), vad_instance)
+                        self.assertIs(stt._get_vad(), vad_instance)
                     module.Vad.assert_called_once_with(expected)
+                    self.assertEqual(stt.get_last_metrics()["vad_backend"], "webrtcvad")
         finally:
             stt._vad, stt._vad_initialized = old_vad, old_initialized
 
