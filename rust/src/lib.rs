@@ -1,7 +1,7 @@
 //! Small, dependency-free audio primitives for the VibeOS voice pipeline.
 //!
-//! The resampler is deliberately independent of microphone and model APIs so
-//! it can be tested on every CI platform before it is connected to Python.
+//! The resampler is deliberately independent of microphone and model APIs.
+ //! It is designed for causal, fixed-latency streaming and can be tested on CI.
 
 use std::collections::VecDeque;
 use std::f64::consts::PI;
@@ -49,7 +49,7 @@ impl StreamingResampler {
         self.produce(None)
     }
 
-    /// Flush the FIR tail. Call once at end-of-stream.
+    /// Finish the stream and return any remaining output samples.
     pub fn finish(&mut self) -> Vec<f32> {
         let original_end = self.total_input;
         self.produce(Some(original_end))
