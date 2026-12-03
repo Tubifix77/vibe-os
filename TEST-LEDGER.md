@@ -7,9 +7,9 @@ This is the single checklist for validation still owed. Items are intentionally 
 Run from the repository root using `scripts/validate_local.ps1`. OpenCode should fix genuine failures, add regression coverage where needed, and rerun the complete script. Do not weaken or delete tests to obtain a pass.
 
 - [ ] Python syntax compilation (`compileall`)
-- [ ] Python regression suite (currently 43 tests: STT, Rust adapter, parser, configuration)
+- [ ] Python regression suite (currently 44 tests: STT, Rust adapter, parser, configuration)
 - [ ] Rust formatting (`cargo fmt`, as run by the local validation script)
-- [ ] Rust unit suite (currently 21 tests across the library and CLI: resampling across supported rates, duration, chunk invariance, bounded history, filtering, frame buffering, level measurement, segmentation, non-finite sample handling, terminal stream finalization, speech-threshold validation, fragmented stdin framing, and malformed trailing input)
+- [ ] Rust unit suite (currently 22 tests across the library and CLI: resampling across supported rates, duration, chunk invariance, bounded history, filtering, frame buffering, level measurement, segmentation, non-finite sample handling, terminal stream finalization, bounded pre-roll retention, speech-threshold validation, fragmented stdin framing, and malformed trailing input)
 - [ ] Rust release build (`cargo build --release`)
 - [ ] Real executable smoke test (`scripts/test_rust_sidecar.py`, automatically run by the local validation script)
 - [ ] Confirm the Python suite still passes with the Rust executable absent (SciPy default/fallback; explicit regression test guards the default)
@@ -22,7 +22,7 @@ Run from the repository root using `scripts/validate_local.ps1`. OpenCode should
 - [ ] Verify output sample count for 44.1 kHz to 16 kHz over short, 100 ms, and multi-second streams
 - [ ] Verify malformed trailing bytes produce a clear non-zero exit and stderr diagnostic (the byte-framing helper has unit coverage)
 - [ ] Verify explicit supported input rates (including 48 kHz) and invalid input-rate arguments behave correctly (48 kHz is included in the executable smoke test)
-- [ ] Verify the Python adapter handles sidecar startup failure, early process exit, partial reads/writes, close, and context-manager cleanup
+- [ ] Verify the Python adapter handles sidecar startup failure, early process exit, partial reads/writes, unexpected EOF cleanup, close, and context-manager cleanup
 - [ ] Verify Rust opt-in falls back to SciPy if the binary is missing or fails; verify default remains SciPy
 - [ ] Check that no API keys or secrets appear in logs, benchmark JSONL, or committed files
 
