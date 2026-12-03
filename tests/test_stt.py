@@ -145,7 +145,9 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         ):
             self.assertIs(stt._get_porcupine(), engine)
         create.assert_called_once_with(
-            access_key="test-key", keywords=[stt.WAKE_WORD]
+            access_key="test-key",
+            keywords=[stt.WAKE_WORD],
+            sensitivities=[0.5],
         )
 
     def test_porcupine_falls_back_when_optional_package_is_missing(self):
