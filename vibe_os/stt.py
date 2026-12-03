@@ -10,6 +10,7 @@ First incremental voice-pipeline refactor:
 
 import os
 import re
+import time
 from collections import deque
 
 import numpy as np
@@ -36,6 +37,24 @@ _pending_command_audio = None
 _audio_overflow_warning_emitted = False
 _vad = None
 _vad_initialized = False
+_last_metrics = {}
+
+
+def _reset_metrics(wake_backend):
+    global _last_metrics
+    _last_metrics = {
+        "wake_backend": wake_backend,
+        "wake_engine_cpu_seconds": 0.0,
+        "wake_inference_seconds": 0.0,
+        "command_capture_seconds": 0.0,
+        "command_audio_seconds": 0.0,
+        "command_transcription_seconds": 0.0,
+    }
+
+
+def get_last_metrics():
+    """Return timing and audio-duration metrics for the last voice interaction."""
+    return dict(_last_metrics)
 
 
 def _get_porcupine():
@@ -258,7 +277,12 @@ def _wait_for_wake_porcupine(engine):
                 while audio_buffer.size >= engine.frame_length:
                     pcm_frame = audio_buffer[:engine.frame_length]
                     audio_buffer = audio_buffer[engine.frame_length:]
-                    if engine.process(pcm_frame.tolist()) >= 0:
+                    process_started = time.perf_counter()
+                    keyword_index = engine.process(pcm_frame.tolist())
+                    _last_metrics["wake_engine_cpu_seconds"] += (
+                        time.perf_counter() - process_started
+                    )
+                    if keyword_index >= 0:
                         detected = True
                         break
 
@@ -301,8 +325,10 @@ def wait_for_wake():
     _pending_command_audio = None
     porcupine = _get_porcupine()
     if porcupine is not None:
+        _reset_metrics("porcupine")
         return _wait_for_wake_porcupine(porcupine)
 
+    _reset_metrics("whisper-tiny")
     model = _get_wake_model()
     vad = _get_vad()
     pre_roll = deque(maxlen=PRE_ROLL_FRAMES)
@@ -362,7 +388,11 @@ def wait_for_wake():
                 or candidate_frames >= wake_candidate_limit
             ):
                 audio = np.concatenate(candidate).astype(np.float32, copy=False)
+                inference_started = time.perf_counter()
                 heard = transcribe(audio, model)
+                _last_metrics["wake_inference_seconds"] += (
+                    time.perf_counter() - inference_started
+                )
                 if WAKE_WORD in heard.lower():
                     wake_detected = True
                     # If the phrase has already ended, hand off immediately.
@@ -392,17 +422,32 @@ def listen_command():
     if pending_audio is not None:
         # Re-decode the full wake utterance with Base. Tiny is only the wake
         # gate and may miss command words after correctly hearing "Computer".
+        _last_metrics["command_audio_seconds"] = len(pending_audio) / RATE
+        inference_started = time.perf_counter()
         inline_transcript = transcribe(pending_audio, model)
+        _last_metrics["command_transcription_seconds"] += (
+            time.perf_counter() - inference_started
+        )
         if WAKE_WORD in inline_transcript.lower():
             inline_command = _command_after_wake(inline_transcript)
         else:
             # Some recognizers omit the wake phrase from the final transcript.
-            # Tiny already confirmed it, so treat this as the command itself.
+            # Tiny/Porcupine already confirmed it, so treat this as the command.
             inline_command = inline_transcript
         if inline_command:
             return inline_command
 
     # The user said only the wake phrase, or Base could not recover an inline
     # command. Start a fresh capture for the follow-up command.
+    capture_started = time.perf_counter()
     audio = record_until_silence()
-    return transcribe(audio, model)
+    _last_metrics["command_capture_seconds"] += (
+        time.perf_counter() - capture_started
+    )
+    _last_metrics["command_audio_seconds"] = len(audio) / RATE
+    inference_started = time.perf_counter()
+    command = transcribe(audio, model)
+    _last_metrics["command_transcription_seconds"] += (
+        time.perf_counter() - inference_started
+    )
+    return command
