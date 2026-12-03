@@ -382,8 +382,12 @@ mod tests {
             for tap in -32_i64..=32 {
                 let distance = tap as f64 - remainder;
                 let normalized = distance / 32.0;
-                let window = 0.42 + 0.5 * (PI * normalized).cos()
-                    + 0.08 * (2.0 * PI * normalized).cos();
+                let window = if normalized.abs() <= 1.0 {
+                    0.42 + 0.5 * (PI * normalized).cos()
+                        + 0.08 * (2.0 * PI * normalized).cos()
+                } else {
+                    0.0
+                };
                 let argument = 2.0 * cutoff * distance;
                 let sinc = if argument.abs() < 1.0e-12 {
                     1.0
