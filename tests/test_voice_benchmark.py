@@ -155,8 +155,45 @@ class VoiceBenchmarkTests(unittest.TestCase):
     def test_summary_handles_no_results(self):
         self.assertEqual(
             voice_benchmark.summarize_interactions([]),
-            {"type": "summary", "completed_samples": 0, "metrics": {}},
+            {
+                "type": "summary",
+                "completed_samples": 0,
+                "metrics": {},
+                "by_backend": {},
+            },
         )
+
+    def test_summary_separates_actual_audio_vad_and_wake_backends(self):
+        results = [
+            {
+                "audio_backend": "scipy",
+                "vad_backend": "amplitude",
+                "wake_backend": "whisper-tiny",
+                "resampling_seconds": 0.02,
+            },
+            {
+                "audio_backend": "rust",
+                "vad_backend": "amplitude",
+                "wake_backend": "whisper-tiny",
+                "resampling_seconds": 0.01,
+            },
+            {
+                "audio_backend": "rust",
+                "vad_backend": "webrtcvad",
+                "wake_backend": "porcupine",
+                "resampling_seconds": 0.005,
+            },
+        ]
+
+        summary = voice_benchmark.summarize_interactions(results)
+
+        self.assertEqual(summary["completed_samples"], 3)
+        self.assertEqual(len(summary["by_backend"]), 3)
+        rust_group = summary["by_backend"][
+            "audio=rust|vad=amplitude|wake=whisper-tiny"
+        ]
+        self.assertEqual(rust_group["completed_samples"], 1)
+        self.assertEqual(rust_group["metrics"]["resampling_seconds"]["mean"], 0.01)
 
     def test_interaction_records_total_elapsed_voice_input_time(self):
         with patch.object(voice_benchmark, "wait_for_wake"), patch.object(
