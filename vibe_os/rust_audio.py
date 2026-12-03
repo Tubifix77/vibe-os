@@ -81,12 +81,18 @@ class RustAudioResampler:
         if self.closed:
             return
         self.closed = True
-        try:
-            if self.process.stdin:
+        if self.process.stdin:
+            try:
                 self.process.stdin.close()
+            except OSError:
+                pass
+        try:
             self.process.wait(timeout=2)
-        except (OSError, subprocess.TimeoutExpired):
-            self.process.kill()
+        except subprocess.TimeoutExpired:
+            try:
+                self.process.kill()
+            except OSError:
+                pass
             self.process.wait()
 
 
