@@ -367,6 +367,40 @@ mod tests {
     }
 
     #[test]
+    fn precomputed_phase_coefficients_match_direct_windowed_sinc_formula() {
+        let input_rate = 44_100_u32;
+        let output_rate = 16_000_u32;
+        let resampler = StreamingResampler::new(input_rate, output_rate).unwrap();
+        let cutoff = 0.45 * output_rate as f64 / input_rate as f64;
+
+        for phase in [0_usize, 1, 79, 159] {
+            let remainder = (
+                (phase as u128 * input_rate as u128) % output_rate as u128
+            ) as f64 / output_rate as f64;
+            let mut reference = Vec::new();
+            let mut sum = 0.0_f64;
+            for tap in -32_i64..=32 {
+                let distance = tap as f64 - remainder;
+                let normalized = distance / 32.0;
+                let window = 0.42 + 0.5 * (PI * normalized).cos()
+                    + 0.08 * (2.0 * PI * normalized).cos();
+                let argument = 2.0 * cutoff * distance;
+                let sinc = if argument.abs() < 1.0e-12 {
+                    1.0
+                } else {
+                    (PI * argument).sin() / (PI * argument)
+                };
+                let weight = 2.0 * cutoff * sinc * window;
+                reference.push(weight);
+                sum += weight;
+            }
+            for (actual, raw) in resampler.kernel_phases[phase].iter().zip(reference) {
+                assert!((actual - raw / sum).abs() < 1.0e-12);
+            }
+        }
+    }
+
+    #[test]
     fn one_hundred_ms_microphone_frame_produces_one_hundred_ms_at_16khz() {
         let input = sine_wave(44_100, 440.0, 0.1);
         assert_eq!(input.len(), 4_410);
