@@ -52,7 +52,7 @@ impl StreamingResampler {
             ) as f64 / output_rate as f64;
             let mut kernel = Vec::with_capacity((2 * radius + 1) as usize);
             let mut weight_sum = 0.0_f64;
-            for index in -2 * radius..=0 {
+            for index in -radius..=radius {
                 let distance = index as f64 - remainder;
                 let normalized = distance / radius as f64;
                 let window = if normalized.abs() <= 1.0 {
