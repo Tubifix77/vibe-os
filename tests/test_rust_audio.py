@@ -9,11 +9,33 @@ import numpy as np
 from vibe_os.rust_audio import RustAudioResampler
 
 
+class PartialWriter(io.BytesIO):
+    def __init__(self, max_write):
+        super().__init__()
+        self.max_write = max_write
+
+    def write(self, payload):
+        return super().write(payload[: self.max_write])
+
+
+class PartialReader(io.BytesIO):
+    def __init__(self, payload, max_read):
+        super().__init__(payload)
+        self.max_read = max_read
+
+    def read(self, size=-1):
+        if size < 0:
+            size = self.max_read
+        return super().read(min(size, self.max_read))
+
+
 class FakeProcess:
-    def __init__(self, output):
-        self.stdin = io.BytesIO()
-        self.stdout = io.BytesIO(output)
-        self.returncode = None
+    def __init__(self, output, max_read=None, max_write=None, returncode=None):
+        self.stdin = PartialWriter(max_write) if max_write else io.BytesIO()
+        self.stdout = (
+            PartialReader(output, max_read) if max_read else io.BytesIO(output)
+        )
+        self.returncode = returncode
         self.killed = False
         self.waited = False
 
@@ -107,6 +129,41 @@ class RustAudioAdapterTests(unittest.TestCase):
         self.assertTrue(process.waited)
         with self.assertRaises(RuntimeError):
             converter.__enter__()
+
+    @patch("vibe_os.rust_audio.atexit.register")
+    @patch("vibe_os.rust_audio.subprocess.Popen")
+    @patch("vibe_os.rust_audio.Path.is_file", return_value=True)
+    def test_handles_partial_pipe_reads_and_writes(
+        self, _is_file, popen, _register
+    ):
+        expected = np.arange(8, dtype="<f4")
+        process = FakeProcess(expected.tobytes(), max_read=3, max_write=5)
+        popen.return_value = process
+        converter = RustAudioResampler(44_100)
+        source = np.linspace(-0.5, 0.5, 22, dtype=np.float32)
+
+        result = converter.convert(source)
+
+        np.testing.assert_array_equal(result, expected)
+        np.testing.assert_array_equal(
+            np.frombuffer(process.stdin.getvalue(), dtype="<f4"), source
+        )
+        converter.close()
+
+    @patch("vibe_os.rust_audio.atexit.register")
+    @patch("vibe_os.rust_audio.subprocess.Popen")
+    @patch("vibe_os.rust_audio.Path.is_file", return_value=True)
+    def test_reports_sidecar_that_exited_before_conversion(
+        self, _is_file, popen, _register
+    ):
+        process = FakeProcess(b"", returncode=2)
+        popen.return_value = process
+        converter = RustAudioResampler(44_100)
+
+        with self.assertRaisesRegex(RuntimeError, "process is not running"):
+            converter.convert(np.zeros(4410, dtype=np.float32))
+
+        converter.close()
 
     @patch("vibe_os.rust_audio.Path.is_file", return_value=False)
     def test_reports_missing_executable(self, _is_file):
