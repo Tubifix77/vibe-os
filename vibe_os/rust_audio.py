@@ -56,7 +56,12 @@ class RustAudioResampler:
         """Convert one arbitrary input chunk, returning its matching output."""
         if self.closed or self.process.poll() is not None:
             raise RuntimeError("Rust audio process is not running")
-        source = np.asarray(samples, dtype="<f4").reshape(-1)
+        # Match the Rust sidecar's input contract at the Python boundary:
+        # finite mono float32 samples in [-1, 1]. Copy before sanitizing so a
+        # caller's array is never modified as a side effect of conversion.
+        source = np.array(samples, dtype="<f4", copy=True).reshape(-1)
+        np.nan_to_num(source, copy=False, nan=0.0, posinf=1.0, neginf=-1.0)
+        np.clip(source, -1.0, 1.0, out=source)
         next_input_total = self._total_input_samples + source.size
         target_output_total = (
             next_input_total * self.output_rate + self.input_rate - 1
@@ -72,9 +77,13 @@ class RustAudioResampler:
             # next microphone frame. Close it now so callers can fall back.
             self.close()
             raise RuntimeError(f"Rust audio process pipe/protocol failed: {exc}") from exc
+        converted = np.frombuffer(payload, dtype="<f4").astype(np.float32, copy=True)
+        if not np.all(np.isfinite(converted)) or np.any(np.abs(converted) > 1.0):
+            self.close()
+            raise RuntimeError("Rust audio process returned invalid audio samples")
         self._total_input_samples = next_input_total
         self._total_output_samples = target_output_total
-        return np.frombuffer(payload, dtype="<f4").astype(np.float32, copy=True)
+        return converted
 
     def _write_all(self, payload: bytes):
         view = memoryview(payload)
