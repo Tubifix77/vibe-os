@@ -362,6 +362,9 @@ mod tests {
             output.extend(resampler.finish());
             assert_eq!(output.len(), 4_000, "unexpected duration at {rate} Hz");
             assert!(output.iter().all(|sample| sample.is_finite()));
+            assert_eq!(resampler.next_center, input_count as u64);
+            assert_eq!(resampler.phase_remainder, 0);
+            assert_eq!(resampler.phase_index, 0);
         }
     }
 
