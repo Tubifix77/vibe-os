@@ -211,6 +211,11 @@ def _read_frame(stream):
         )
         _audio_overflow_warning_emitted = True
     mono = np.asarray(audio, dtype=np.float32).reshape(-1)
+    # Keep corrupted device samples from propagating NaN/Inf through either
+    # resampling backend and into VAD/Whisper. Normal microphone samples are
+    # already in this range, so the existing signal is unchanged.
+    np.nan_to_num(mono, copy=False, nan=0.0, posinf=1.0, neginf=-1.0)
+    np.clip(mono, -1.0, 1.0, out=mono)
     resample_started = time.perf_counter()
     global _rust_resampler, _rust_backend_disabled, _rust_warning_emitted
     if (
