@@ -79,6 +79,8 @@ def _reset_metrics(wake_backend):
         "vad_backend": "amplitude",
         "resampling_seconds": 0.0,
         "wake_wait_seconds": 0.0,
+        "wake_endpoint_delay_seconds": None,
+        "wake_capture_stop_reason": None,
         "porcupine_init_seconds": 0.0,
         "porcupine_cpu_seconds": 0.0,
         "wake_inference_seconds": 0.0,
@@ -473,6 +475,15 @@ def _wait_for_wake_porcupine(engine):
                     else:
                         silent_frames += 1
 
+                if silent_frames >= silence_limit:
+                    _last_metrics["wake_endpoint_delay_seconds"] = (
+                        silent_frames * FRAME_SECONDS
+                    )
+                    _last_metrics["wake_capture_stop_reason"] = "silence"
+                else:
+                    _last_metrics["wake_endpoint_delay_seconds"] = None
+                    _last_metrics["wake_capture_stop_reason"] = "max_duration"
+
                 _pending_command_audio = np.concatenate(captured).astype(
                     np.float32, copy=False
                 )
@@ -567,6 +578,14 @@ def wait_for_wake():
                     _pending_command_audio = np.concatenate(candidate).astype(
                         np.float32, copy=False
                     )
+                    if silence_frames >= wake_silence_limit:
+                        _last_metrics["wake_endpoint_delay_seconds"] = (
+                            silence_frames * FRAME_SECONDS
+                        )
+                        _last_metrics["wake_capture_stop_reason"] = "silence"
+                    else:
+                        _last_metrics["wake_endpoint_delay_seconds"] = None
+                        _last_metrics["wake_capture_stop_reason"] = "max_duration"
                     print("Wake word detected.", flush=True)
                     _last_metrics["wake_wait_seconds"] = (
                         time.perf_counter() - wake_wait_started
@@ -594,6 +613,14 @@ def wait_for_wake():
                         or candidate_frames >= max_utterance_frames
                     ):
                         _pending_command_audio = audio.copy()
+                        if silence_frames >= wake_silence_limit:
+                            _last_metrics["wake_endpoint_delay_seconds"] = (
+                                silence_frames * FRAME_SECONDS
+                            )
+                            _last_metrics["wake_capture_stop_reason"] = "silence"
+                        else:
+                            _last_metrics["wake_endpoint_delay_seconds"] = None
+                            _last_metrics["wake_capture_stop_reason"] = "max_duration"
                         print("Wake word detected.", flush=True)
                         _last_metrics["wake_wait_seconds"] = (
                             time.perf_counter() - wake_wait_started
