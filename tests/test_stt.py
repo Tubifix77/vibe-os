@@ -662,6 +662,10 @@ class WakePhraseCarryOverTests(unittest.TestCase):
             input_stream.return_value.__enter__.return_value = object()
             captured = stt.record_until_silence()
         self.assertEqual(captured.size, len(frames) * 1600)
+        self.assertEqual(stt.get_last_metrics()["command_capture_stop_reason"], "silence")
+        self.assertAlmostEqual(
+            stt.get_last_metrics()["command_endpoint_delay_seconds"], 1.5
+        )
 
     def test_command_capture_returns_empty_when_no_speech_is_detected(self):
         quiet = np.zeros(1600, dtype=np.float32)
@@ -674,6 +678,22 @@ class WakePhraseCarryOverTests(unittest.TestCase):
             captured = stt.record_until_silence()
         self.assertEqual(captured.size, 0)
         self.assertEqual(read_frame.call_count, int(stt.MAX_LISTEN / stt.FRAME_SECONDS))
+        self.assertEqual(stt.get_last_metrics()["command_capture_stop_reason"], "no_speech")
+        self.assertIsNone(stt.get_last_metrics()["command_endpoint_delay_seconds"])
+
+    def test_command_capture_reports_max_duration_stop(self):
+        speech = np.full(1600, 0.1, dtype=np.float32)
+        with patch.object(stt, "_get_vad", return_value=None), patch.object(
+            stt, "MAX_LISTEN", 0.3
+        ), patch.object(stt.sd, "InputStream") as input_stream, patch.object(
+            stt, "_read_frame", return_value=speech
+        ):
+            input_stream.return_value.__enter__.return_value = object()
+            captured = stt.record_until_silence()
+
+        self.assertEqual(captured.size, 3 * 1600)
+        self.assertEqual(stt.get_last_metrics()["command_capture_stop_reason"], "max_duration")
+        self.assertIsNone(stt.get_last_metrics()["command_endpoint_delay_seconds"])
 
 
 if __name__ == "__main__":
