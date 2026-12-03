@@ -9,7 +9,7 @@ Run from the repository root using `scripts/validate_local.ps1`. OpenCode should
 - [ ] Python syntax compilation (`compileall`)
 - [ ] Python regression suite (currently 74 tests: STT, Rust adapter, parser, configuration, benchmark)
 - [ ] Rust formatting (`cargo fmt`, as run by the local validation script)
-- [ ] Rust unit suite (currently 25 tests across the library and CLI: resampling across supported rates, precomputed phase-kernel sizing, full-cycle indexing, and coefficient equivalence, duration, chunk invariance, bounded history, filtering, frame buffering, level measurement, segmentation, non-finite sample handling, terminal stream finalization, bounded pre-roll retention, speech-threshold validation, fragmented stdin framing, and malformed trailing input)
+- [ ] Rust unit suite (currently 26 tests across the library and CLI: resampling across supported rates, precomputed phase-kernel sizing, full-cycle indexing, and coefficient equivalence, duration, chunk invariance, bounded history, filtering, frame buffering, level measurement, segmentation, non-finite sample handling, terminal stream finalization, bounded pre-roll retention, speech-threshold validation, fragmented stdin framing, batched little-endian output encoding, and malformed trailing input)
 - [ ] Rust release build (`cargo build --release`)
 - [ ] Real executable smoke test (`scripts/test_rust_sidecar.py`, automatically run by the local validation script)
 - [ ] Confirm the Python suite passes with all optional voice backends disabled (SciPy default; missing-binary fallback is covered by regression tests; included in `validate_local.ps1`)
