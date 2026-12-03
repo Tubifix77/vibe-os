@@ -237,7 +237,7 @@ The Rust code has not yet been compiled in this environment because the Rust too
 
 ### Next engineering step
 
-First ask OpenCode to run `scripts/validate_local.ps1` and fix any genuine local compile or test failures without weakening tests or changing defaults. Do not start microphone testing yet. Collect all physical checks for the final hardware-validation phase, then compare Rust and SciPy on the actual microphone. Only consider making Rust the default after audio quality, frame timing, stability, and end-to-end voice behaviour are confirmed. Keep Ollama, Docker, the agent prompt, and Piper unchanged.
+Continue implementation work and close remaining code-level gaps without changing application defaults or unrelated systems. Once implementation is ready for validation, use OpenCode to run `scripts/validate_local.ps1` and fix genuine compile or test failures without weakening tests. Keep all microphone and physical checks deferred to the final PC session, then compare Rust and SciPy on the actual microphone. Only consider making Rust the default after audio quality, frame timing, stability, and end-to-end voice behaviour are confirmed. Keep Ollama, Docker, the agent prompt, and Piper unchanged.
 
 
 ### Local validation handoff
