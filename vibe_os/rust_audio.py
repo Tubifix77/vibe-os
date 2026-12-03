@@ -51,12 +51,20 @@ class RustAudioResampler:
         source = np.asarray(samples, dtype="<f4").reshape(-1)
         expected = round(source.size * self.output_rate / self._input_rate)
         try:
-            self.process.stdin.write(source.tobytes())
+            self._write_all(source.tobytes())
             self.process.stdin.flush()
             payload = self._read_exact(expected * 4)
         except (BrokenPipeError, OSError) as exc:
             raise RuntimeError(f"Rust audio process pipe failed: {exc}") from exc
         return np.frombuffer(payload, dtype="<f4").astype(np.float32, copy=True)
+
+    def _write_all(self, payload: bytes):
+        view = memoryview(payload)
+        while view:
+            written = self.process.stdin.write(view)
+            if not written:
+                raise BrokenPipeError("Rust audio process stopped accepting input")
+            view = view[written:]
 
     def _read_exact(self, size: int) -> bytes:
         chunks = []
@@ -80,7 +88,6 @@ class RustAudioResampler:
         except (OSError, subprocess.TimeoutExpired):
             self.process.kill()
             self.process.wait()
-
 
     @property
     def _input_rate(self):
