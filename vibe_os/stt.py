@@ -73,6 +73,7 @@ def _get_porcupine():
         )
         return None
 
+    engine = None
     try:
         try:
             sensitivity = float(os.environ.get("PICOVOICE_SENSITIVITY", "0.5"))
@@ -94,6 +95,11 @@ def _get_porcupine():
             return None
         return engine
     except Exception as exc:
+        if engine is not None:
+            try:
+                engine.delete()
+            except Exception:
+                pass
         print(
             f"Could not initialize Porcupine ({exc}); falling back to Whisper Tiny.",
             flush=True,
@@ -127,7 +133,15 @@ def _get_vad():
         aggressiveness = max(0, min(3, aggressiveness))
     except ValueError:
         aggressiveness = 2
-    _vad = webrtcvad.Vad(aggressiveness)
+    try:
+        _vad = webrtcvad.Vad(aggressiveness)
+    except Exception as exc:
+        print(
+            f"Could not initialize WebRTC VAD ({exc}); "
+            "using the existing amplitude threshold.",
+            flush=True,
+        )
+        return None
     print(f"WebRTC VAD enabled (aggressiveness {aggressiveness}).", flush=True)
     return _vad
 
