@@ -61,6 +61,27 @@ class RustAudioAdapterTests(unittest.TestCase):
     @patch("vibe_os.rust_audio.atexit.register")
     @patch("vibe_os.rust_audio.subprocess.Popen")
     @patch("vibe_os.rust_audio.Path.is_file", return_value=True)
+    def test_arbitrary_input_chunks_keep_the_cumulative_sample_count(
+        self, _is_file, popen, _register
+    ):
+        expected = np.arange(1600, dtype="<f4")
+        process = FakeProcess(expected.tobytes())
+        popen.return_value = process
+        converter = RustAudioResampler(44_100)
+
+        chunks = [np.zeros(137, dtype=np.float32) for _ in range(32)]
+        chunks.append(np.zeros(26, dtype=np.float32))
+        converted = [converter.convert(chunk) for chunk in chunks]
+
+        self.assertEqual(sum(part.size for part in converted), 1600)
+        np.testing.assert_array_equal(np.concatenate(converted), expected)
+        self.assertEqual(converter._total_input_samples, 4410)
+        self.assertEqual(converter._total_output_samples, 1600)
+        converter.close()
+
+    @patch("vibe_os.rust_audio.atexit.register")
+    @patch("vibe_os.rust_audio.subprocess.Popen")
+    @patch("vibe_os.rust_audio.Path.is_file", return_value=True)
     def test_rejects_non_16khz_output(self, _is_file, popen, _register):
         with self.assertRaises(ValueError):
             RustAudioResampler(44_100, 8_000)
