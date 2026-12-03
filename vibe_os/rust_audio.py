@@ -59,7 +59,7 @@ class RustAudioResampler:
         # The sidecar protocol is mono. Refuse multi-channel arrays rather
         # than silently interleaving channels into a corrupt single stream.
         raw = np.asarray(samples)
-        if raw.ndim > 1:
+        if raw.ndim != 1:
             raise ValueError("Rust audio input must be a one-dimensional mono sample array")
         # Match the Rust sidecar's input contract at the Python boundary:
         # finite mono float32 samples in [-1, 1]. Copy before sanitizing so a
