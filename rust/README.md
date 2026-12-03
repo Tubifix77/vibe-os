@@ -11,7 +11,7 @@ the Rust backend is available only when explicitly opted in.
 - Windowed-sinc low-pass filtering to suppress aliasing before downsampling.
 - Arbitrary input chunk sizes without losing samples at chunk boundaries.
 - Causal FIR filtering with a fixed 32-input-sample delay (about 0.73 ms at 44.1 kHz), avoiding a wait for future microphone frames.
-- Fixed-size frame buffering.
+- Fixed-size frame buffering with an explicit way to retrieve the final incomplete frame.
 - Peak/RMS measurement and the existing amplitude-threshold speech gate.
 - Non-finite audio values are normalized to silence so a corrupt float cannot poison the resampled stream or captured command.
 - Pre-roll, trailing-silence, and maximum-duration command segmentation.
