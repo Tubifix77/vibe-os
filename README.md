@@ -101,7 +101,7 @@ $env:VIBEOS_STT_DEVICE = "cuda"
 $env:VIBEOS_STT_COMPUTE_TYPE = "float16"
 ```
 
-Supported device values are `cpu`, `cuda`, and `auto`. Compute type accepts CTranslate2 values such as `int8`, `int8_float16`, `float16`, `float32`, `default`, and `auto`. The chosen values are recorded in voice benchmark session metadata. CUDA STT competes with Ollama for GPU memory, so compare end-to-end behaviour while the LLM is running before keeping this override. Unset both variables to retain the original CPU/int8 configuration.
+Supported device values are `cpu`, `cuda`, and `auto`. Compute type accepts CTranslate2 values such as `int8`, `int8_float16`, `float16`, `float32`, `default`, and `auto`. The chosen values are recorded in voice benchmark session metadata. CUDA STT competes with Ollama for GPU memory, so compare end-to-end behaviour while the LLM is running before keeping this override. Set these variables before launching VibeOS and restart the process after changing them because Whisper models are loaded once and cached. Unset both variables to retain the original CPU/int8 configuration.
 
 ## Usage
 
