@@ -483,6 +483,24 @@ mod tests {
     }
 
     #[test]
+    fn causal_resampler_has_expected_fixed_input_delay() {
+        let mut input = vec![0.0_f32; 300];
+        input[0] = 1.0;
+        let mut resampler = StreamingResampler::new(44_100, 16_000).unwrap();
+        let mut output = resampler.push(&input);
+        output.extend(resampler.finish());
+
+        let peak_index = output
+            .iter()
+            .enumerate()
+            .max_by(|left, right| left.1.abs().total_cmp(&right.1.abs()))
+            .map(|(index, _)| index)
+            .unwrap();
+        // 32 input samples at 44.1 kHz correspond to 11.6 output samples.
+        assert_eq!(peak_index, 12);
+    }
+
+    #[test]
     fn preserves_dc_level_after_filter_settling() {
         let input = vec![0.25_f32; 44_100];
         let mut resampler = StreamingResampler::new(44_100, 16_000).unwrap();
