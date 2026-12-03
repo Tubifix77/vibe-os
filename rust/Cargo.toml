@@ -1,0 +1,19 @@
+[package]
+name = "vibeos-audio"
+version = "0.1.0"
+edition = "2021"
+description = "Streaming audio primitives for VibeOS"
+license = "MIT"
+
+[lib]
+name = "vibeos_audio"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vibeos-audio"
+path = "src/main.rs"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
