@@ -83,7 +83,9 @@ def sidecar_cpu_snapshot():
         times = psutil.Process(pid).cpu_times()
         return pid, float(times.user + times.system)
     except Exception:
-        return None, None
+        # Keep the PID so a failed CPU-time read is not mistaken for a newly
+        # started child process on the next snapshot.
+        return pid, None
 
 
 def sidecar_cpu_delta(start, end):
@@ -91,6 +93,8 @@ def sidecar_cpu_delta(start, end):
     start_pid, start_seconds = start
     end_pid, end_seconds = end
     if end_pid is None or end_seconds is None:
+        return None
+    if start_pid == end_pid and start_pid is not None and start_seconds is None:
         return None
     baseline = start_seconds if start_pid == end_pid and start_seconds is not None else 0.0
     return max(0.0, end_seconds - baseline)
