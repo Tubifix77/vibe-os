@@ -16,3 +16,6 @@ htmlcov/
 build/
 dist/
 *.egg-info/
+
+# Rust build artifacts
+rust/target/
