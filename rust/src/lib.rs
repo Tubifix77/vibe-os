@@ -547,11 +547,11 @@ mod tests {
     #[test]
     fn frame_buffer_handles_irregular_chunks_without_dropping_samples() {
         let mut buffer = FrameBuffer::new(4).unwrap();
-        assert_eq!(buffer.push(&[1.0, 2.0, 3.0]), Vec::<Vec<f32>>::new());
+        assert_eq!(buffer.push(&[0.1, 0.2, 0.3]), Vec::<Vec<f32>>::new());
         assert_eq!(buffer.pending_samples(), 3);
         assert_eq!(
-            buffer.push(&[4.0, 5.0, 6.0, 7.0, 8.0]),
-            vec![vec![1.0, 2.0, 3.0, 4.0], vec![5.0, 6.0, 7.0, 8.0]]
+            buffer.push(&[0.4, 0.5, 0.6, 0.7, 0.8]),
+            vec![vec![0.1, 0.2, 0.3, 0.4], vec![0.5, 0.6, 0.7, 0.8]]
         );
         assert_eq!(buffer.pending_samples(), 0);
     }
@@ -559,8 +559,8 @@ mod tests {
     #[test]
     fn frame_buffer_can_drain_final_incomplete_frame() {
         let mut buffer = FrameBuffer::new(4).unwrap();
-        assert_eq!(buffer.push(&[1.0, 2.0, 3.0]), Vec::<Vec<f32>>::new());
-        assert_eq!(buffer.take_pending(), vec![1.0, 2.0, 3.0]);
+        assert_eq!(buffer.push(&[0.1, 0.2, 0.3]), Vec::<Vec<f32>>::new());
+        assert_eq!(buffer.take_pending(), vec![0.1, 0.2, 0.3]);
         assert_eq!(buffer.pending_samples(), 0);
         assert!(buffer.take_pending().is_empty());
     }
