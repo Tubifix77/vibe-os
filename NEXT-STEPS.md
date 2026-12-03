@@ -209,9 +209,9 @@ Decide whether the long-term target is the old laptop or a newer machine. This d
 - Added unit regression tests for wake-phrase parsing, inline-audio hand-off, long utterance retention, Porcupine frame buffering and fallback, WebRTC VAD frame format, 44.1 kHz-to-16 kHz frame sizing, and command-capture pre-roll/silence boundaries in `tests/test_stt.py`.
 - Added parser regression tests in `tests/test_parser.py` and configuration-default tests in `tests/test_config.py`.
 - Added runtime and development dependency manifests, a lightweight test dependency manifest, and a GitHub Actions workflow for syntax checks and unit tests on Linux and Windows.
-- The Python suite now contains 38 regression tests across speech input, the Rust process adapter, parser behaviour, and configuration defaults. The Rust crate adds 14 unit tests for signal processing, streaming, and command-segmentation behaviour.
+- The Python suite now contains 39 regression tests across speech input, the Rust process adapter, parser behaviour, and configuration defaults. The Rust crate adds 14 unit tests for signal processing, streaming, and command-segmentation behaviour.
 - Added per-stage timing metrics for active audio backend, resampling, wake-engine processing, Whisper wake inference, command capture, captured audio duration, and command transcription.
-- Added `scripts/voice_benchmark.py` to collect repeatable JSONL measurements without starting Ollama, Docker, the agent, or Piper.
+- Added `scripts/voice_benchmark.py` to collect repeatable JSONL measurements without starting Ollama, Docker, the agent, or Piper. Each run now records a session header with Python version, OS/platform, requested audio/VAD backends, whether Porcupine is configured (never the key), and sample count.
 - Added `PHYSICAL-TEST-PLAN.md` with baseline, Porcupine, WebRTC VAD, and full-application validation steps.
 - Added a one-time console warning if the audio input stream reports an overflow, so dropped microphone frames are visible during final hardware testing.
 - Added `vibe_os/__init__.py` and corrected the README launch instructions to run the entry point from the application directory.
@@ -229,7 +229,7 @@ An isolated Rust audio crate now lives in `rust/`, alongside the Python implemen
 - Added arbitrary-chunk frame buffering, peak/RMS measurement, the original amplitude-threshold speech gate, and a pre-roll/silence/max-duration command segmenter as reusable Rust primitives. The segmenter can mirror the current 100 ms / 3-frame pre-roll / 1.5-second silence / 15-second maximum settings.
 - Added a pipe-compatible `vibeos-audio` executable using little-endian float32 stdin/stdout.
 - Added a Python subprocess adapter in `vibe_os/rust_audio.py`. It is opt-in via `VIBEOS_AUDIO_BACKEND=rust`; the default remains SciPy. Missing or failed Rust binaries automatically fall back to SciPy.
-- Added Rust unit tests for duration, live frame output, chunk-boundary invariance, bounded memory, passband response, anti-alias filtering, frame buffering, level measurement, and command segmentation, plus Python tests for the subprocess bridge and fallback.
+- Added Rust unit tests for duration, live frame output, chunk-boundary invariance, bounded memory, passband response, anti-alias filtering, frame buffering, level measurement, and command segmentation, plus Python tests for the subprocess bridge, fallback, and context-managed process cleanup.
 - Added a cross-platform GitHub Actions job to format, test, and build the Rust crate on Linux and Windows.
 
 The Rust code has not yet been compiled in this environment because the Rust toolchain is unavailable here. Treat it as unverified until OpenCode runs the local formatting, test, and release-build commands. GitHub Actions is optional and is not a blocker. The default Python audio path remains unchanged.
