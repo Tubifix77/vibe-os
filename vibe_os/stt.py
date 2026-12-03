@@ -55,9 +55,15 @@ def _get_porcupine():
         return None
 
     try:
+        try:
+            sensitivity = float(os.environ.get("PICOVOICE_SENSITIVITY", "0.5"))
+            sensitivity = max(0.0, min(1.0, sensitivity))
+        except ValueError:
+            sensitivity = 0.5
         engine = pvporcupine.create(
             access_key=access_key,
             keywords=[WAKE_WORD],
+            sensitivities=[sensitivity],
         )
         if engine.sample_rate != RATE:
             engine.delete()
