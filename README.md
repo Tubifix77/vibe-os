@@ -70,9 +70,10 @@ Create a free Picovoice Console account, obtain an AccessKey, and set it as the 
 
 ```powershell
 $env:PICOVOICE_ACCESS_KEY = "your-access-key"
+$env:PICOVOICE_SENSITIVITY = "0.5"
 ```
 
-The wake-word model processes audio locally. Keep the key in your environment; never commit it to the repository. If the key is absent or Porcupine cannot initialize, VibeOS automatically uses its existing Whisper Tiny wake detector instead.
+Sensitivity ranges from 0.0 (less sensitive) to 1.0 (more sensitive); start with 0.5 and tune against false wakes and missed wakes. The wake-word model processes audio locally. Keep the key in your environment; never commit it to the repository. If the key is absent or Porcupine cannot initialize, VibeOS automatically uses its existing Whisper Tiny wake detector instead.
 
 ### Optional voice activity detection
 
