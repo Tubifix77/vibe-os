@@ -174,6 +174,23 @@ def run_python_adapter_smoke():
                 raise RuntimeError("Python adapter returned non-finite 48 kHz output")
         finally:
             converter_48k.close()
+
+        for input_rate in (8_000, 192_000):
+            converter_boundary = RustAudioResampler(input_rate)
+            try:
+                input_samples = np.zeros(input_rate // 10, dtype=np.float32)
+                boundary_output = converter_boundary.convert(input_samples)
+                if boundary_output.size != 1_600:
+                    raise RuntimeError(
+                        f"Python adapter returned {boundary_output.size} samples "
+                        f"for 100 ms at {input_rate} Hz"
+                    )
+                if not np.all(np.isfinite(boundary_output)):
+                    raise RuntimeError(
+                        f"Python adapter returned non-finite output at {input_rate} Hz"
+                    )
+            finally:
+                converter_boundary.close()
     finally:
         if original_executable is None:
             os.environ.pop("VIBEOS_AUDIO_EXECUTABLE", None)
