@@ -9,6 +9,7 @@ First incremental voice-pipeline refactor:
 """
 
 import math
+import operator
 import os
 import re
 import time
@@ -106,12 +107,10 @@ def _get_porcupine():
             return None
         try:
             raw_frame_length = engine.frame_length
-            frame_length = int(raw_frame_length)
-            if (
-                isinstance(raw_frame_length, bool)
-                or frame_length <= 0
-                or frame_length != raw_frame_length
-            ):
+            if isinstance(raw_frame_length, bool):
+                raise ValueError("invalid Porcupine frame length")
+            frame_length = operator.index(raw_frame_length)
+            if frame_length <= 0:
                 raise ValueError("invalid Porcupine frame length")
         except (AttributeError, TypeError, ValueError, OverflowError):
             engine.delete()
