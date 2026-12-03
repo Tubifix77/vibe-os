@@ -7,3 +7,4 @@ venv/
 *.onnx
 *.wav
 .karp-inspector/
+\n# Python test/build artifacts\n.pytest_cache/\n.coverage\nhtmlcov/\nbuild/\ndist/\n*.egg-info/\n
