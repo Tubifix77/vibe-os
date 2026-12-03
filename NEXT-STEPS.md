@@ -13,7 +13,7 @@ The current voice input in `vibe_os/stt.py` originally used faster-whisper for b
 - Audio was resampled after each recording with SciPy.
 - Command capture checked for silence in 0.5-second chunks and waited for 1.5 seconds of silence before stopping.
 
-The first incremental refactor has replaced the repeated blocking recordings with short reads from a persistent input stream while preserving the existing model and command settings. Dedicated wake-word detection and VAD remain future steps.
+The incremental refactor now uses short reads from a persistent input stream while preserving the existing model and command settings. Optional Porcupine wake detection and WebRTC VAD have been integrated behind the existing voice interface; microphone validation and tuning remain outstanding.
 
 ## Proposed voice pipeline
 
@@ -207,7 +207,7 @@ Decide whether the long-term target is the old laptop or a newer machine. This d
 - Fixed the wake-to-command hand-off: if the user says "Computer, do this" in one uninterrupted utterance, the wake listener retains the full utterance and the existing Base model transcribes it as the command. Tiny is used only to gate wake detection; Base gets a second chance if Tiny missed command words.
 - Both wake paths retain audio after detecting "Computer". The Whisper path continues capturing after detection mid-utterance rather than truncating a long inline command at its six-second candidate evaluation window. The existing 15-second maximum is retained.
 - Replaced floating-point elapsed-time loops with integer frame counters so the 15-second maximum and silence boundaries do not drift by extra frames.
-- Added unit regression tests for wake-phrase parsing, inline-audio hand-off, long utterance retention, 44.1 kHz-to-16 kHz frame sizing, and command-capture pre-roll/silence boundaries in `tests/test_stt.py`.
+- Added unit regression tests for wake-phrase parsing, inline-audio hand-off, long utterance retention, Porcupine frame buffering and fallback, WebRTC VAD frame format, 44.1 kHz-to-16 kHz frame sizing, and command-capture pre-roll/silence boundaries in `tests/test_stt.py`.
 - Added parser regression tests in `tests/test_parser.py` and configuration-default tests in `tests/test_config.py`.
 - Added runtime and development dependency manifests, a lightweight test dependency manifest, and a GitHub Actions workflow for automated unit tests.
 - Added a one-time console warning if the audio input stream reports an overflow, so dropped microphone frames are visible during final hardware testing.
