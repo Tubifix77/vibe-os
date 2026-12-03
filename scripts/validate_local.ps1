@@ -60,6 +60,13 @@ Invoke-Check 'Python 3.11 or newer' {
     & $python @pythonArgs -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)"
 }
 if ($failed) { Write-Error 'Python 3.11 or newer is required.'; exit 2 }
+Invoke-Check 'Toolchain versions' {
+    & $python @pythonArgs --version
+    if (-not $SkipRust) {
+        cargo --version
+        rustc --version
+    }
+}
 Invoke-Check 'Python syntax compilation' { & $python @pythonArgs -m compileall -q vibe_os tests scripts }
 Invoke-PythonRegression -Name 'Python regression tests with all optional voice backends disabled' -Python $python -PythonArgs $pythonArgs
 if (-not $SkipRust) {
