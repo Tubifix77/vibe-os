@@ -41,6 +41,8 @@ class RustAudioResampler:
         )
         self.input_rate = input_rate
         self.output_rate = output_rate
+        self._total_input_samples = 0
+        self._total_output_samples = 0
         self.closed = False
         atexit.register(self.close)
 
@@ -49,13 +51,19 @@ class RustAudioResampler:
         if self.closed or self.process.poll() is not None:
             raise RuntimeError("Rust audio process is not running")
         source = np.asarray(samples, dtype="<f4").reshape(-1)
-        expected = round(source.size * self.output_rate / self.input_rate)
+        next_input_total = self._total_input_samples + source.size
+        target_output_total = (
+            next_input_total * self.output_rate + self.input_rate - 1
+        ) // self.input_rate
+        expected = target_output_total - self._total_output_samples
         try:
             self._write_all(source.tobytes())
             self.process.stdin.flush()
             payload = self._read_exact(expected * 4)
         except (BrokenPipeError, OSError) as exc:
             raise RuntimeError(f"Rust audio process pipe failed: {exc}") from exc
+        self._total_input_samples = next_input_total
+        self._total_output_samples = target_output_total
         return np.frombuffer(payload, dtype="<f4").astype(np.float32, copy=True)
 
     def _write_all(self, payload: bytes):
