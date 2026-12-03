@@ -17,6 +17,8 @@ class RustAudioResampler:
     """Persistent pipe to the Rust mono-f32 streaming resampler."""
 
     def __init__(self, input_rate: int, output_rate: int = 16_000):
+        if not isinstance(input_rate, int) or not 8_000 <= input_rate <= 192_000:
+            raise ValueError("input rate must be an integer between 8000 and 192000 Hz")
         if output_rate != 16_000:
             raise ValueError("the current Rust sidecar outputs 16000 Hz")
         configured = os.environ.get("VIBEOS_AUDIO_EXECUTABLE", "").strip()
