@@ -117,48 +117,56 @@ def run_valid_stream(duration_seconds, input_rate=44_100, corrupt_samples=False)
 
 def run_python_adapter_smoke():
     """Exercise the Python adapter against the actual compiled sidecar."""
-    converter = RustAudioResampler(44_100)
+    original_executable = os.environ.get("VIBEOS_AUDIO_EXECUTABLE")
+    os.environ["VIBEOS_AUDIO_EXECUTABLE"] = str(EXECUTABLE)
     try:
-        source = (
-            0.5
-            * np.sin(
-                2.0 * math.pi * 440.0 * np.arange(4_410, dtype=np.float64) / 44_100
-            )
-        ).astype(np.float32)
-        chunks = [source[index:index + 137] for index in range(0, 4_410, 137)]
-        output_parts = [converter.convert(chunk) for chunk in chunks]
-        fragmented_output = np.concatenate(output_parts)
-        if fragmented_output.size != 1_600:
-            raise RuntimeError(
-                f"Python adapter returned {fragmented_output.size} samples for 100 ms"
-            )
+        converter = RustAudioResampler(44_100)
+        try:
+            source = (
+                0.5
+                * np.sin(
+                    2.0 * math.pi * 440.0 * np.arange(4_410, dtype=np.float64) / 44_100
+                )
+            ).astype(np.float32)
+            chunks = [source[index:index + 137] for index in range(0, 4_410, 137)]
+            output_parts = [converter.convert(chunk) for chunk in chunks]
+            fragmented_output = np.concatenate(output_parts)
+            if fragmented_output.size != 1_600:
+                raise RuntimeError(
+                    f"Python adapter returned {fragmented_output.size} samples for 100 ms"
+                )
 
-        next_frame = np.zeros(4_410, dtype=np.float32)
-        second_output = converter.convert(next_frame)
-        if second_output.size != 1_600:
-            raise RuntimeError(
-                f"Python adapter returned {second_output.size} samples for next frame"
-            )
+            next_frame = np.zeros(4_410, dtype=np.float32)
+            second_output = converter.convert(next_frame)
+            if second_output.size != 1_600:
+                raise RuntimeError(
+                    f"Python adapter returned {second_output.size} samples for next frame"
+                )
 
-        complete_output = np.concatenate((fragmented_output, second_output))
-        if not np.all(np.isfinite(complete_output)):
-            raise RuntimeError("Python adapter received non-finite output")
-        if np.any(np.abs(complete_output) > 1.0):
-            raise RuntimeError("Python adapter received out-of-range output")
+            complete_output = np.concatenate((fragmented_output, second_output))
+            if not np.all(np.isfinite(complete_output)):
+                raise RuntimeError("Python adapter received non-finite output")
+            if np.any(np.abs(complete_output) > 1.0):
+                raise RuntimeError("Python adapter received out-of-range output")
+        finally:
+            converter.close()
+
+        converter_48k = RustAudioResampler(48_000)
+        try:
+            output_48k = converter_48k.convert(np.zeros(4_800, dtype=np.float32))
+            if output_48k.size != 1_600:
+                raise RuntimeError(
+                    f"Python adapter returned {output_48k.size} samples for 48 kHz input"
+                )
+            if not np.all(np.isfinite(output_48k)):
+                raise RuntimeError("Python adapter returned non-finite 48 kHz output")
+        finally:
+            converter_48k.close()
     finally:
-        converter.close()
-
-    converter_48k = RustAudioResampler(48_000)
-    try:
-        output_48k = converter_48k.convert(np.zeros(4_800, dtype=np.float32))
-        if output_48k.size != 1_600:
-            raise RuntimeError(
-                f"Python adapter returned {output_48k.size} samples for 48 kHz input"
-            )
-        if not np.all(np.isfinite(output_48k)):
-            raise RuntimeError("Python adapter returned non-finite 48 kHz output")
-    finally:
-        converter_48k.close()
+        if original_executable is None:
+            os.environ.pop("VIBEOS_AUDIO_EXECUTABLE", None)
+        else:
+            os.environ["VIBEOS_AUDIO_EXECUTABLE"] = original_executable
 
 
 def run_invalid_input_checks():
