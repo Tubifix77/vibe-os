@@ -1,0 +1,3 @@
+# Optional process CPU and memory measurements for scripts/voice_benchmark.py.
+# Install with: python -m pip install -r requirements-benchmark.txt
+psutil
