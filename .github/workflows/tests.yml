@@ -46,7 +46,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
-      - name: Format Rust sources
+      - name: Check Rust formatting
         run: cargo fmt --manifest-path rust/Cargo.toml -- --check
       - name: Run Rust audio-core tests
         run: cargo test --manifest-path rust/Cargo.toml
