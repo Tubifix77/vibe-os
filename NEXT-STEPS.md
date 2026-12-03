@@ -59,8 +59,8 @@ Prefer a dedicated on-device wake-word engine over repeatedly transcribing speec
 
 Evaluate **Silero VAD** to detect when the user starts and finishes speaking.
 
-- Capture audio continuously rather than starting and stopping blocking recordings for every chunk.
-- Preserve a small pre-roll buffer so the first syllable is not clipped.
+- Added optional WebRTC VAD using 20 ms, 16 kHz PCM frames with configurable aggressiveness. It is enabled explicitly with `VIBEOS_VAD=webrtcvad` and falls back to the original amplitude threshold when disabled or unavailable.
+- Capture audio in short frames and preserve a pre-roll buffer so the first syllable is not clipped.
 - Use VAD to determine command boundaries instead of relying only on a fixed silence threshold.
 - Keep a configurable maximum command duration and a sensible end-of-speech silence window.
 - Handle background noise and microphone-level differences.
@@ -103,8 +103,8 @@ GPU acceleration for transcription must be tested with the LLM running, because 
 ## Implementation sequence
 
 1. **Baseline measurements:** Record wake detection time, command capture duration, transcription time, and total time from end of speech to text being passed to the agent.
-2. **Wake-word experiment:** Add openWakeWord behind a small interface and compare false activations, missed activations, and CPU use.
-3. **VAD experiment:** Add Silero VAD with pre-roll and configurable end-of-speech detection.
+2. **Wake-word validation:** Compare Porcupine and Whisper Tiny on the actual microphone for false activations, missed activations, CPU use, and latency. Porcupine requires a Picovoice AccessKey.
+3. **VAD validation:** Compare optional WebRTC VAD with the original amplitude threshold across quiet speech, background noise, and different microphone levels.
 4. **Transcription benchmark:** Compare the current CPU Base setup with suitable CPU/GPU and multilingual alternatives.
 5. **Integrate behind the existing interface:** Keep `wait_for_wake()` and `listen_command()` or replace them with a small, clearly defined voice-input API that returns command text.
 6. **Regression test:** Confirm text mode, voice mode, agent execution, Docker isolation, and Piper output still work.
@@ -158,8 +158,8 @@ Prefer a gradual, modular approach rather than rewriting the whole application:
 |---|---|
 | Microphone capture | Consider Rust for reliable, low-overhead real-time capture |
 | Audio pipeline and buffering | Consider Rust for streaming, resampling, and event-driven coordination |
-| Wake-word detection | Use a dedicated local wake-word engine such as openWakeWord; verify model support for the chosen wake phrase |
-| Voice activity detection | Evaluate Silero VAD |
+| Wake-word detection | Optional Porcupine built-in "Computer" engine with Whisper Tiny fallback |
+| Voice activity detection | Optional WebRTC VAD with amplitude-threshold fallback |
 | Speech recognition | Keep faster-whisper initially; benchmark model size and CPU/GPU execution |
 | Agent and reasoning | Retain the existing Qwen/Ollama integration |
 | Command execution | Retain the existing Python and Docker integration |
@@ -200,6 +200,7 @@ Decide whether the long-term target is the old laptop or a newer machine. This d
 - Kept the active application modules, configuration values, agent loop, Ollama model, Docker sandbox, and Piper TTS in place.
 - Reworked `vibe_os/stt.py` to use short reads from `sounddevice.InputStream` instead of repeatedly starting blocking `sd.rec()` recordings.
 - Added optional Porcupine on-device detection for the built-in "Computer" wake phrase. The fallback Whisper Tiny path remains available without an AccessKey. Added `requirements-wakeword.txt` and documented environment-variable setup.
+- Added optional WebRTC VAD using valid 20 ms PCM frames, with configurable aggressiveness and the original amplitude threshold as the default/fallback. Added `requirements-vad.txt` and setup documentation.
 - Added speech gating so Whisper Tiny is run on detected speech candidates rather than continuously transcribing silence.
 - Replaced general-purpose resampling with `scipy.signal.resample_poly` for the fixed 44.1 kHz to 16 kHz conversion.
 - Kept the existing `Computer` wake phrase, Tiny/Base Whisper model choices, CPU int8 configuration, English transcription, 0.02 threshold, 1.5-second command silence setting, and 15-second command cap.
@@ -218,4 +219,4 @@ These changes have been committed but have not been run against the user's actua
 
 ### Next engineering step
 
-Verify dedicated local wake-word options for the exact "Computer" phrase before adding another dependency. Then add VAD behind the existing command capture interface. Profile the remaining audio overhead before introducing Rust. Do not change Ollama, Docker, the agent prompt, or Piper as part of this work.
+Validate Porcupine and WebRTC VAD on the actual microphone, then profile the remaining audio overhead before introducing Rust. The Python voice pipeline now has optional dedicated wake detection and VAD behind the existing `wait_for_wake()` / `listen_command()` interface. Do not change Ollama, Docker, the agent prompt, or Piper as part of this work.
