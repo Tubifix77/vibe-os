@@ -135,10 +135,12 @@ default. See [rust/README.md](rust/README.md) for the binary protocol and design
 
 Install the development dependencies and run the automated tests from the repository root:
 
-```bash
+```powershell
 python -m pip install -r requirements-dev.txt
-python -m pytest -q
+.\\scripts\\validate_local.ps1
 ```
+
+The local validation script runs Python syntax checks and regression tests, then Rust formatting, unit tests, and a release build when Cargo is installed. It does not need a microphone, Ollama, Docker, or Piper. See [OPENCODE-LOCAL-VALIDATION.md](OPENCODE-LOCAL-VALIDATION.md) for the later OpenCode handoff. You do not need to wait for GitHub Actions.
 
 The test suite mocks microphone I/O; it does not require an actual microphone. GitHub Actions runs the same tests on pushes to `main` and pull requests.
 
