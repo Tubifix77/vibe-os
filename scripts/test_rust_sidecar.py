@@ -1,0 +1,107 @@
+"""Smoke-test the built Rust audio sidecar using its real stdin/stdout protocol.
+
+Run after `cargo build --release --manifest-path rust/Cargo.toml`.
+"""
+
+import math
+import os
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import threading
+
+
+ROOT = Path(__file__).resolve().parents[1]
+BINARY_NAME = "vibeos-audio.exe" if os.name == "nt" else "vibeos-audio"
+EXECUTABLE = ROOT / "rust" / "target" / "release" / BINARY_NAME
+
+
+def run_valid_stream():
+    samples = [0.5 * math.sin(2.0 * math.pi * 440.0 * i / 44_100) for i in range(44_100)]
+    payload = struct.pack(f"<{len(samples)}f", *samples)
+    process = subprocess.Popen(
+        [str(EXECUTABLE)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        bufsize=0,
+    )
+    output_parts = []
+
+    def drain_stdout():
+        while True:
+            chunk = process.stdout.read(8192)
+            if not chunk:
+                break
+            output_parts.append(chunk)
+
+    reader = threading.Thread(target=drain_stdout, daemon=True)
+    reader.start()
+    # Deliberately split writes at non-float boundaries to exercise the CLI
+    # carry buffer as well as the operating-system pipe.
+    offsets = (1, 3, 10, 41, 4094, 8197, 16381, len(payload))
+    start = 0
+    for end in offsets:
+        if start >= len(payload):
+            break
+        process.stdin.write(payload[start:end])
+        process.stdin.flush()
+        start = end
+    if start < len(payload):
+        process.stdin.write(payload[start:])
+    process.stdin.close()
+    reader.join(timeout=10)
+    if reader.is_alive():
+        process.kill()
+        raise RuntimeError("sidecar stdout did not close within 10 seconds")
+    stderr = process.stderr.read()
+    return_code = process.wait(timeout=10)
+    output = b"".join(output_parts)
+    if return_code != 0:
+        raise RuntimeError(f"sidecar exited {return_code}: {stderr.decode(errors='replace')}")
+    if len(output) != 16_000 * 4:
+        raise RuntimeError(f"expected 16000 output samples, received {len(output) // 4}")
+    values = struct.unpack(f"<{len(output) // 4}f", output)
+    if not all(math.isfinite(value) for value in values):
+        raise RuntimeError("sidecar emitted a non-finite output sample")
+    if stderr:
+        raise RuntimeError(f"unexpected sidecar stderr: {stderr.decode(errors='replace')}")
+
+
+def run_invalid_input_checks():
+    malformed = subprocess.run(
+        [str(EXECUTABLE)],
+        input=b"\x00",
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=10,
+        check=False,
+    )
+    if malformed.returncode != 2 or b"incomplete f32 sample" not in malformed.stderr:
+        raise RuntimeError("malformed trailing bytes were not rejected clearly")
+
+    invalid_rate = subprocess.run(
+        [str(EXECUTABLE), "--input-rate", "0"],
+        input=b"",
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        timeout=10,
+        check=False,
+    )
+    if invalid_rate.returncode != 2:
+        raise RuntimeError("invalid input rate was not rejected")
+
+
+def main():
+    if not EXECUTABLE.is_file():
+        print(f"Rust sidecar not found: {EXECUTABLE}", file=sys.stderr)
+        return 2
+    run_valid_stream()
+    run_invalid_input_checks()
+    print("Rust sidecar protocol integration checks passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
