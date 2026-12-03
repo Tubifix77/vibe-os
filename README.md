@@ -137,7 +137,7 @@ Install the development dependencies and run the automated tests from the reposi
 
 ```powershell
 python -m pip install -r requirements-dev.txt
-.\\scripts\\validate_local.ps1
+.\scripts\validate_local.ps1
 ```
 
 The local validation script runs Python syntax checks and regression tests, then Rust formatting, unit tests, and a release build when Cargo is installed. It does not need a microphone, Ollama, Docker, or Piper. See [OPENCODE-LOCAL-VALIDATION.md](OPENCODE-LOCAL-VALIDATION.md) for the later OpenCode handoff. You do not need to wait for GitHub Actions.
