@@ -66,14 +66,17 @@ def collect_hardware_metadata():
 def collect_interaction(index):
     """Run one wake/command cycle and return end-to-end input timing."""
     started = time.perf_counter()
+    cpu_started = time.process_time()
     wait_for_wake()
     command = listen_command()
     elapsed = time.perf_counter() - started
+    cpu_elapsed = time.process_time() - cpu_started
     return {
         "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
         "sample": index,
         "command": command,
         "interaction_elapsed_seconds": elapsed,
+        "interaction_process_cpu_seconds": cpu_elapsed,
         **get_last_metrics(),
     }
 
