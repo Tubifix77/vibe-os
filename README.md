@@ -90,7 +90,7 @@ $env:VIBEOS_VAD = "webrtcvad"
 $env:VIBEOS_VAD_AGGRESSIVENESS = "2"
 ```
 
-Aggressiveness ranges from 0 (least aggressive) to 3 (most aggressive). If WebRTC VAD is not enabled or cannot be loaded, the original `SILENCE_THRESHOLD=0.02` amplitude gate remains the fallback. The existing 0.6-second wake endpoint, 1.5-second command silence, and 15-second command cap are unchanged.
+Aggressiveness ranges from 0 (least aggressive) to 3 (most aggressive). If WebRTC VAD is not enabled, cannot be loaded, or fails during processing, the original `SILENCE_THRESHOLD=0.02` amplitude gate remains the fallback. The existing 0.6-second wake endpoint, 1.5-second command silence, and 15-second command cap are unchanged.
 
 ### Optional faster-whisper device selection
 
