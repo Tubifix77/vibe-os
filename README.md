@@ -117,6 +117,13 @@ python -m pytest -q
 
 The test suite mocks microphone I/O; it does not require an actual microphone. GitHub Actions runs the same tests on pushes to `main` and pull requests.
 
+For final real-device validation, follow [PHYSICAL-TEST-PLAN.md](PHYSICAL-TEST-PLAN.md). The voice-only benchmark can collect JSONL timing samples without starting the agent:
+
+```powershell
+python scripts/voice_benchmark.py --count 10 --output logs/voice-benchmark.jsonl
+```
+
+
 ## Origin
 
 Built by Tue Boas and Claude (Anthropic) as a vibe coding project in April 2026. The architecture document (`tng-computer-architecture.md`) tells the full story of design decisions, model selection, and lessons learned.
