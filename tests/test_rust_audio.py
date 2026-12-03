@@ -153,6 +153,24 @@ class RustAudioAdapterTests(unittest.TestCase):
     @patch("vibe_os.rust_audio.atexit.register")
     @patch("vibe_os.rust_audio.subprocess.Popen")
     @patch("vibe_os.rust_audio.Path.is_file", return_value=True)
+    def test_unexpected_eof_closes_sidecar_and_prevents_reuse(
+        self, _is_file, popen, _register
+    ):
+        process = FakeProcess(b"")
+        popen.return_value = process
+        converter = RustAudioResampler(44_100)
+
+        with self.assertRaisesRegex(RuntimeError, "pipe/protocol failed"):
+            converter.convert(np.zeros(4410, dtype=np.float32))
+
+        self.assertTrue(converter.closed)
+        self.assertTrue(process.waited)
+        with self.assertRaisesRegex(RuntimeError, "process is not running"):
+            converter.convert(np.zeros(4410, dtype=np.float32))
+
+    @patch("vibe_os.rust_audio.atexit.register")
+    @patch("vibe_os.rust_audio.subprocess.Popen")
+    @patch("vibe_os.rust_audio.Path.is_file", return_value=True)
     def test_reports_sidecar_that_exited_before_conversion(
         self, _is_file, popen, _register
     ):
