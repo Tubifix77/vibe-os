@@ -173,7 +173,7 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         ) as input_stream, patch.object(
             stt, "_read_frame", side_effect=frames
         ), patch.object(
-            stt.time, "process_time", side_effect=[1.0, 1.1, 1.1, 1.2, 1.2, 1.3, 1.3, 1.4]
+            stt.time, "thread_time", side_effect=[1.0, 1.1, 1.1, 1.2, 1.2, 1.3, 1.3, 1.4]
         ):
             input_stream.return_value.__enter__.return_value = object()
             self.assertTrue(stt._wait_for_wake_porcupine(engine))
