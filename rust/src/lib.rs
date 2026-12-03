@@ -213,6 +213,16 @@ mod tests {
     }
 
     #[test]
+    fn streaming_resampler_keeps_only_bounded_filter_history() {
+        let mut resampler = StreamingResampler::new(44_100, 16_000).unwrap();
+        let silence = vec![0.0_f32; 4_410];
+        for _ in 0..100 {
+            let _ = resampler.push(&silence);
+        }
+        assert!(resampler.samples.len() <= 70);
+    }
+
+    #[test]
     fn preserves_passband_sine_level() {
         let input = sine_wave(44_100, 1_000.0, 1.0);
         let mut resampler = StreamingResampler::new(44_100, 16_000).unwrap();
