@@ -92,6 +92,17 @@ $env:VIBEOS_VAD_AGGRESSIVENESS = "2"
 
 Aggressiveness ranges from 0 (least aggressive) to 3 (most aggressive). If WebRTC VAD is not enabled or cannot be loaded, the original `SILENCE_THRESHOLD=0.02` amplitude gate remains the fallback. The existing 0.6-second wake endpoint, 1.5-second command silence, and 15-second command cap are unchanged.
 
+### Optional faster-whisper device selection
+
+The existing CPU/int8 settings remain the default. For an explicitly configured CUDA test on a machine with a working CTranslate2 CUDA runtime, set:
+
+```powershell
+$env:VIBEOS_STT_DEVICE = "cuda"
+$env:VIBEOS_STT_COMPUTE_TYPE = "float16"
+```
+
+Supported device values are `cpu`, `cuda`, and `auto`. Compute type accepts CTranslate2 values such as `int8`, `int8_float16`, `float16`, `float32`, `default`, and `auto`. The chosen values are recorded in voice benchmark session metadata. CUDA STT competes with Ollama for GPU memory, so compare end-to-end behaviour while the LLM is running before keeping this override. Unset both variables to retain the original CPU/int8 configuration.
+
 ## Usage
 
 The application modules live in the `vibe_os/` directory. Run the entry point from that directory so its existing local imports resolve correctly:
