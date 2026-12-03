@@ -30,7 +30,7 @@ For repeatable voice-only measurements, run:
 python scripts/voice_benchmark.py --count 10 --output logs/voice-benchmark-default.jsonl
 ```
 
-The benchmark does not start the agent, Docker, Ollama, or Piper. Use `--redact-commands` if transcripts should not be stored in benchmark logs. Each JSONL file ends with an aggregate timing summary (mean, median, minimum, maximum) for completed interactions. Each JSONL file begins with a session record containing the Python version, operating system/platform, CPU architecture/processor/logical-core count, default microphone name/host API/input channels/sample rate when available, requested and actual audio/VAD backends, whether Porcupine is configured (never the AccessKey), and sample count. Each interaction then records total elapsed wall-clock time, Python process CPU time, and Rust sidecar CPU time when optional `psutil` is installed from starting wake wait through completed command transcription. Wall-clock time includes the user's idle wait and speaking time, so compare Python and Rust child-process CPU time and per-stage timings for processing cost. The interaction also records the active audio backend, resampling time, total wake-wait time (including idle listening), wake-engine initialization and CPU time, Whisper wake-model initialization and inference time, command-model initialization time, command capture time, captured audio duration, command transcription time, and recognized command.
+The benchmark does not start the agent, Docker, Ollama, or Piper. Use `--redact-commands` if transcripts should not be stored in benchmark logs. Each JSONL file ends with an aggregate timing summary (mean, median, minimum, maximum) for completed interactions. Each JSONL file begins with a session record containing the Python version, operating system/platform, CPU architecture/processor/logical-core count, default microphone name/host API/input channels/sample rate when available, requested and actual audio/VAD backends, whether Porcupine is configured (never the AccessKey), and sample count. Each interaction then records total elapsed wall-clock time, Python process CPU time, and Rust sidecar CPU time when optional `psutil` is installed from starting wake wait through completed command transcription. Wall-clock time includes the user's idle wait and speaking time, so compare Python and Rust child-process CPU time and per-stage timings for processing cost. The interaction also records the active audio backend, resampling time, total wake-wait time (including idle listening), Porcupine initialization and CPU time, Whisper wake-model initialization and inference time, command-model initialization time, command capture time, captured audio duration, command transcription time, and recognized command.
 
 ## 2. Baseline: existing fallback path
 
@@ -68,7 +68,7 @@ Run another 10-sample benchmark with a separate output file:
 python scripts/voice_benchmark.py --count 10 --output logs/voice-benchmark-porcupine.jsonl
 ```
 
-Compare wake reliability and `wake_engine_cpu_seconds` with the baseline. Tune sensitivity only after collecting the default results. A higher sensitivity may reduce missed wakes but can increase false activations.
+Compare wake reliability and `porcupine_cpu_seconds` with the baseline. Tune sensitivity only after collecting the default results. A higher sensitivity may reduce missed wakes but can increase false activations.
 
 ## 4. Voice activity detection: WebRTC
 
