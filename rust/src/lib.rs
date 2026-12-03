@@ -229,8 +229,12 @@ impl SpeechSegmenter {
             }
             if speech {
                 self.started = true;
-                for buffered in self.pre_roll.drain(..) {
-                    self.captured.extend(buffered);
+                if self.pre_roll_limit == 0 {
+                    self.captured.extend_from_slice(frame);
+                } else {
+                    for buffered in self.pre_roll.drain(..) {
+                        self.captured.extend(buffered);
+                    }
                 }
             } else if self.frames_seen >= self.max_frames {
                 self.done = true;
@@ -390,6 +394,15 @@ mod tests {
         assert_eq!(captured[2..6], [0.1, 0.1, 0.1, 0.1]);
         assert_eq!(captured[6..10], [0.0, 0.0, 0.0, 0.0]);
         assert!(segmenter.finish().is_none());
+    }
+
+    #[test]
+    fn speech_segmenter_captures_first_frame_when_preroll_is_disabled() {
+        let mut segmenter = SpeechSegmenter::new(2, 0, 1, 3, 0.02).unwrap();
+        let captured = segmenter.push_frame(&[0.1, 0.1]).unwrap();
+        assert!(captured.is_none());
+        let captured = segmenter.push_frame(&[0.0, 0.0]).unwrap().unwrap();
+        assert_eq!(captured, vec![0.1, 0.1, 0.0, 0.0]);
     }
 
     #[test]
