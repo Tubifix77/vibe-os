@@ -102,6 +102,18 @@ def _get_porcupine():
                 flush=True,
             )
             return None
+        try:
+            frame_length = int(engine.frame_length)
+            if frame_length <= 0 or frame_length != engine.frame_length:
+                raise ValueError("invalid Porcupine frame length")
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            engine.delete()
+            print(
+                "Porcupine returned an invalid frame length; "
+                "falling back to Whisper Tiny.",
+                flush=True,
+            )
+            return None
         return engine
     except Exception as exc:
         if engine is not None:
