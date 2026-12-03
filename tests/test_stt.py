@@ -3,6 +3,8 @@
 import unittest
 from unittest.mock import patch
 
+import numpy as np
+
 from vibe_os import stt
 from vibe_os.stt import _command_after_wake
 
@@ -53,6 +55,27 @@ class WakePhraseCarryOverTests(unittest.TestCase):
             self.assertEqual(stt.listen_command(), "list files")
         record.assert_called_once_with()
         decode.assert_called_once_with("audio", model)
+
+    def test_command_capture_keeps_preroll_and_stops_after_silence(self):
+        quiet = np.zeros(1600, dtype=np.float32)
+        speech = np.full(1600, 0.1, dtype=np.float32)
+        frames = [quiet, speech, speech] + [quiet] * 15
+        with patch.object(stt.sd, "InputStream") as input_stream, patch.object(
+            stt, "_read_frame", side_effect=frames
+        ):
+            input_stream.return_value.__enter__.return_value = object()
+            captured = stt.record_until_silence()
+        self.assertEqual(captured.size, len(frames) * 1600)
+
+    def test_command_capture_returns_empty_when_no_speech_is_detected(self):
+        quiet = np.zeros(1600, dtype=np.float32)
+        with patch.object(stt.sd, "InputStream") as input_stream, patch.object(
+            stt, "_read_frame", return_value=quiet
+        ) as read_frame:
+            input_stream.return_value.__enter__.return_value = object()
+            captured = stt.record_until_silence()
+        self.assertEqual(captured.size, 0)
+        self.assertEqual(read_frame.call_count, int(stt.MAX_LISTEN / stt.FRAME_SECONDS))
 
 
 if __name__ == "__main__":
