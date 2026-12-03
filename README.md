@@ -1,6 +1,6 @@
 # VibeOS Computer
 
-A local voice-enabled LLM agent inspired by the Star Trek TNG computer. You talk, it listens, executes commands inside a disposable Docker container, and speaks the results back. Everything runs locally — no cloud APIs.
+A local voice-enabled LLM agent inspired by the Star Trek TNG computer. You talk, it listens, executes commands inside a disposable Docker container, and speaks the results back. The core agent, speech recognition, and speech output run locally. The optional Porcupine wake-word engine also performs on-device inference but requires a Picovoice account AccessKey.
 
 ## How it works
 
