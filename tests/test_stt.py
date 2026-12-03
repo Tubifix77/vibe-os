@@ -118,6 +118,10 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         # 2 quiet pre-roll + 60 speech + 6 trailing-silence frames are retained.
         self.assertEqual(stt._pending_command_audio.size, 68 * 1600)
         self.assertGreaterEqual(stt.get_last_metrics()["wake_wait_seconds"], 0.0)
+        self.assertEqual(stt.get_last_metrics()["wake_capture_stop_reason"], "silence")
+        self.assertAlmostEqual(
+            stt.get_last_metrics()["wake_endpoint_delay_seconds"], 0.6
+        )
 
     def test_porcupine_success_records_total_wake_wait_time(self):
         engine = object()
@@ -181,6 +185,10 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         self.assertTrue(engine.deleted)
         self.assertAlmostEqual(stt.get_last_metrics()["porcupine_cpu_seconds"], 0.4)
         self.assertEqual(stt._pending_command_audio.size, 8 * 1600)
+        self.assertEqual(stt.get_last_metrics()["wake_capture_stop_reason"], "silence")
+        self.assertAlmostEqual(
+            stt.get_last_metrics()["wake_endpoint_delay_seconds"], 0.6
+        )
 
     def test_porcupine_is_disabled_without_an_access_key(self):
         with patch.dict(stt.os.environ, {"PICOVOICE_ACCESS_KEY": ""}):
