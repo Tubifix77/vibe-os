@@ -53,11 +53,11 @@ Prefer a dedicated on-device wake-word engine over repeatedly transcribing speec
 - If the key is absent, the package is missing, or initialization fails, VibeOS automatically falls back to the existing Whisper Tiny wake detector. No key is hard-coded or committed.
 - A community "Computer" openWakeWord model is also listed at [openWakeWord's model library](https://openwakeword.com/library/2333), but its published benchmark reports 55.6% recall and 6.37 false activations per hour at threshold 0.5. Do not adopt it as-is; that miss/false-trigger rate is not a good replacement for the current wake path.
 - Keep wake detection independent of the command transcription model.
-- Add a confidence threshold and a short cooldown to reduce false activations and repeated triggers.
+- Expose Porcupine sensitivity through `PICOVOICE_SENSITIVITY` (0.0–1.0, default 0.5) so it can be tuned during microphone testing.
 
 ### 2. Add voice activity detection
 
-Evaluate **Silero VAD** to detect when the user starts and finishes speaking.
+Use optional **WebRTC VAD** to detect when the user starts and finishes speaking.
 
 - Added optional WebRTC VAD using 20 ms, 16 kHz PCM frames with configurable aggressiveness. It is enabled explicitly with `VIBEOS_VAD=webrtcvad` and falls back to the original amplitude threshold when disabled or unavailable.
 - Capture audio in short frames and preserve a pre-roll buffer so the first syllable is not clipped.
@@ -173,8 +173,8 @@ Rust can improve the application-side audio infrastructure: capture, buffering, 
 
 1. Establish a baseline on the older laptop and, if available, a newer target machine.
 2. Measure wake-word detection, end-of-speech delay, transcription latency, transcription accuracy, memory use, and total time from speech ending to agent response.
-3. Replace repeated Whisper-based wake-word transcription with a dedicated wake-word detector.
-4. Introduce streaming audio capture and VAD with a small pre-roll buffer so the beginning of speech is not lost.
+3. Enable and benchmark the optional Porcupine wake detector on the target microphone.
+4. Enable and tune WebRTC VAD with a small pre-roll buffer so the beginning of speech is not lost.
 5. Benchmark faster-whisper configurations on the actual target hardware.
 6. If profiling shows audio capture or orchestration overhead is significant, extract that layer behind a small interface and implement it in Rust.
 7. Keep Python AI integrations and command execution working until there is a measured reason to replace them.
