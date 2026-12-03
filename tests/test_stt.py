@@ -90,15 +90,49 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         # speech to reach the six-second candidate check, then trailing audio.
         frames = [quiet] * 3 + [speech] * 60 + [quiet] * 6
         stt._pending_command_audio = None
-        with patch.object(stt, "_get_wake_model", return_value=object()), patch.object(
-            stt.sd, "InputStream"
-        ) as input_stream, patch.object(
+        with patch.object(stt, "_get_porcupine", return_value=None), patch.object(
+            stt, "_get_wake_model", return_value=object()
+        ), patch.object(stt.sd, "InputStream") as input_stream, patch.object(
             stt, "_read_frame", side_effect=frames
         ), patch.object(stt, "transcribe", return_value="Computer"):
             input_stream.return_value.__enter__.return_value = object()
             self.assertTrue(stt.wait_for_wake())
         # 2 quiet pre-roll + 60 speech + 6 trailing-silence frames are retained.
         self.assertEqual(stt._pending_command_audio.size, 68 * 1600)
+
+    def test_porcupine_path_buffers_required_frame_sizes_and_captures_command(self):
+        class FakePorcupine:
+            sample_rate = stt.RATE
+            frame_length = 512
+
+            def __init__(self):
+                self.results = iter([-1, -1, -1, 0])
+                self.processed_lengths = []
+
+            def process(self, frame):
+                self.processed_lengths.append(len(frame))
+                return next(self.results)
+
+            def delete(self):
+                self.deleted = True
+
+        quiet = np.zeros(1600, dtype=np.float32)
+        speech = np.full(1600, 0.1, dtype=np.float32)
+        frames = [speech, speech] + [quiet] * 6
+        engine = FakePorcupine()
+        stt._pending_command_audio = None
+        with patch.object(stt.sd, "InputStream") as input_stream, patch.object(
+            stt, "_read_frame", side_effect=frames
+        ):
+            input_stream.return_value.__enter__.return_value = object()
+            self.assertTrue(stt._wait_for_wake_porcupine(engine))
+        self.assertEqual(engine.processed_lengths, [512] * 4)
+        self.assertTrue(engine.deleted)
+        self.assertEqual(stt._pending_command_audio.size, 8 * 1600)
+
+    def test_porcupine_is_disabled_without_an_access_key(self):
+        with patch.dict(stt.os.environ, {"PICOVOICE_ACCESS_KEY": ""}):
+            self.assertIsNone(stt._get_porcupine())
 
     def test_audio_frame_resamples_from_44100_to_16000(self):
         class FakeStream:
