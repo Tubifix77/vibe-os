@@ -45,10 +45,36 @@ _rust_backend_disabled = False
 _rust_warning_emitted = False
 
 
+def _stt_runtime_options():
+    """Read opt-in faster-whisper runtime settings without changing defaults."""
+    device = os.environ.get("VIBEOS_STT_DEVICE", "cpu").strip().lower()
+    compute_type = os.environ.get("VIBEOS_STT_COMPUTE_TYPE", "int8").strip().lower()
+    if device not in {"cpu", "cuda", "auto"}:
+        raise ValueError("VIBEOS_STT_DEVICE must be cpu, cuda, or auto")
+    supported_compute_types = {
+        "default",
+        "auto",
+        "int8",
+        "int8_float32",
+        "int8_float16",
+        "int8_bfloat16",
+        "int16",
+        "float16",
+        "bfloat16",
+        "float32",
+    }
+    if compute_type not in supported_compute_types:
+        raise ValueError("VIBEOS_STT_COMPUTE_TYPE is not a supported CTranslate2 compute type")
+    return {"device": device, "compute_type": compute_type}
+
+
 def _reset_metrics(wake_backend):
     global _last_metrics
+    runtime_options = _stt_runtime_options()
     _last_metrics = {
         "wake_backend": wake_backend,
+        "stt_device": runtime_options["device"],
+        "stt_compute_type": runtime_options["compute_type"],
         "audio_backend": "scipy",
         "vad_backend": "amplitude",
         "resampling_seconds": 0.0,
@@ -196,7 +222,7 @@ def _get_wake_model():
     if _wake_model is None:
         print("Loading wake word model...", flush=True)
         load_started = time.perf_counter()
-        _wake_model = WhisperModel("tiny", device="cpu", compute_type="int8")
+        _wake_model = WhisperModel("tiny", **_stt_runtime_options())
         _last_metrics["wake_model_load_seconds"] = (
             time.perf_counter() - load_started
         )
@@ -209,7 +235,7 @@ def _get_cmd_model():
     if _cmd_model is None:
         print("Loading command model...", flush=True)
         load_started = time.perf_counter()
-        _cmd_model = WhisperModel("base", device="cpu", compute_type="int8")
+        _cmd_model = WhisperModel("base", **_stt_runtime_options())
         _last_metrics["command_model_load_seconds"] = (
             time.perf_counter() - load_started
         )
