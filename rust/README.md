@@ -30,7 +30,7 @@ Install the Rust stable toolchain, then from the repository root:
     cargo build --release --manifest-path rust/Cargo.toml
     python scripts/test_rust_sidecar.py
 
-The tests check output duration, 100 ms live-frame output, chunk-boundary
+The tests check output duration across supported input rates, 100 ms live-frame output, chunk-boundary
 invariance, bounded memory, passband level, anti-alias attenuation, frame
 buffering, level measurement, and command segmentation including its maximum-duration cap, non-finite input sanitization, terminal resampler finalization, speech-threshold validation, and fragmented CLI input framing. A resampler is terminal after `finish()`; repeated finishes and later pushes return no further samples. The segmenter rejects non-finite or negative speech thresholds.
 
