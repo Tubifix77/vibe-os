@@ -53,6 +53,8 @@ def _reset_metrics(wake_backend):
         "wake_wait_seconds": 0.0,
         "wake_engine_cpu_seconds": 0.0,
         "wake_inference_seconds": 0.0,
+        "wake_model_load_seconds": 0.0,
+        "command_model_load_seconds": 0.0,
         "command_capture_seconds": 0.0,
         "command_audio_seconds": 0.0,
         "command_transcription_seconds": 0.0,
@@ -190,7 +192,11 @@ def _get_wake_model():
     global _wake_model
     if _wake_model is None:
         print("Loading wake word model...", flush=True)
+        load_started = time.perf_counter()
         _wake_model = WhisperModel("tiny", device="cpu", compute_type="int8")
+        _last_metrics["wake_model_load_seconds"] = (
+            time.perf_counter() - load_started
+        )
         print("Ready. Say Computer...", flush=True)
     return _wake_model
 
@@ -199,7 +205,11 @@ def _get_cmd_model():
     global _cmd_model
     if _cmd_model is None:
         print("Loading command model...", flush=True)
+        load_started = time.perf_counter()
         _cmd_model = WhisperModel("base", device="cpu", compute_type="int8")
+        _last_metrics["command_model_load_seconds"] = (
+            time.perf_counter() - load_started
+        )
     return _cmd_model
 
 
