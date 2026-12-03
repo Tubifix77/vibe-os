@@ -114,9 +114,11 @@ class RustAudioAdapterTests(unittest.TestCase):
     @patch("vibe_os.rust_audio.atexit.register")
     @patch("vibe_os.rust_audio.subprocess.Popen")
     @patch("vibe_os.rust_audio.Path.is_file", return_value=True)
-    def test_rejects_non_16khz_output(self, _is_file, popen, _register):
-        with self.assertRaises(ValueError):
-            RustAudioResampler(44_100, 8_000)
+    def test_rejects_non_integer_or_non_16khz_output(self, _is_file, popen, _register):
+        for output_rate in (8_000, 16_000.0, "16000", True):
+            with self.subTest(output_rate=output_rate):
+                with self.assertRaises(ValueError):
+                    RustAudioResampler(44_100, output_rate)
         popen.assert_not_called()
 
     @patch("vibe_os.rust_audio.subprocess.Popen")
