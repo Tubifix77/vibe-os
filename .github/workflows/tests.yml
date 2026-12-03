@@ -47,7 +47,7 @@ jobs:
         with:
           components: rustfmt
       - name: Format Rust sources
-        run: cargo fmt --manifest-path rust/Cargo.toml
+        run: cargo fmt --manifest-path rust/Cargo.toml -- --check
       - name: Run Rust audio-core tests
         run: cargo test --manifest-path rust/Cargo.toml
       - name: Build Rust audio sidecar
