@@ -100,8 +100,14 @@ class RustAudioAdapterTests(unittest.TestCase):
         popen.return_value = process
         converter = RustAudioResampler(44_100)
 
-        with self.assertRaisesRegex(ValueError, "one-dimensional mono"):
-            converter.convert(np.zeros((4410, 2), dtype=np.float32))
+        for invalid in (
+            np.zeros((4410, 2), dtype=np.float32),
+            np.asarray(0.25, dtype=np.float32),
+        ):
+            with self.subTest(shape=invalid.shape), self.assertRaisesRegex(
+                ValueError, "one-dimensional mono"
+            ):
+                converter.convert(invalid)
 
         self.assertEqual(process.stdin.getvalue(), b"")
         self.assertEqual(converter._total_input_samples, 0)
