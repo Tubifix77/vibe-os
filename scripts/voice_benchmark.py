@@ -160,6 +160,11 @@ def main():
         "porcupine_configured": bool(os.environ.get("PICOVOICE_ACCESS_KEY", "").strip()),
         "sample_count": count,
         "commands_redacted": args.redact_commands,
+        "timing_semantics": (
+            "interaction_elapsed_seconds includes idle time waiting for the wake phrase "
+            "and the time spent speaking; interaction_process_cpu_seconds measures "
+            "Python process CPU consumption over the same interval"
+        ),
         **collect_hardware_metadata(),
     }
     session_line = json.dumps(session, ensure_ascii=False)
