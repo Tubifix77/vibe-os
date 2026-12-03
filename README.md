@@ -13,7 +13,7 @@ The key design insight: instead of forcing the LLM into a rigid tool-call format
 - **Two modes:** `python main.py` (text) or `python main.py --voice` (TNG experience with wake word)
 - **Natural format parser:** LLM writes bash blocks naturally, parser reads them — no rigid tool-call schemas
 - **Sandboxed execution:** Commands run in a disposable Docker container (Debian). Kill and respawn any time.
-- **Voice I/O:** Piper TTS (lessac voice) for output, faster-whisper for input. Wake word detection with tiny model, full transcription with base model.
+- **Voice I/O:** Piper TTS (lessac voice) for output, faster-whisper for input. Microphone capture uses short frames and speech gating so the wake-word model is not repeatedly run on silence; Tiny handles wake phrase candidates and Base handles commands.
 - **Base64 command encoding:** Permanent fix for shell quoting issues
 - **Stateless by design:** Fresh each session. State lives in the container, not the agent.
 
@@ -63,3 +63,10 @@ Built by Tue Boas and Claude (Anthropic) as a vibe coding project in April 2026.
 ## License
 
 MIT
+
+
+## Development notes
+
+- The original Python implementation is preserved in `legacy/vibe_os/` as a reference snapshot.
+- The active voice input refactor is in `vibe_os/stt.py`. It keeps the existing `Computer` wake phrase, Whisper model choices, language, and command timing settings while moving microphone capture to a persistent input stream.
+- Hardware validation is still required; see `NEXT-STEPS.md` for the staged Rust/audio roadmap and measurements to collect.
