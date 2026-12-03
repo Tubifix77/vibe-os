@@ -11,8 +11,14 @@ import subprocess
 import sys
 import threading
 
+import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from vibe_os.rust_audio import RustAudioResampler
+
 BINARY_NAME = "vibeos-audio.exe" if os.name == "nt" else "vibeos-audio"
 EXECUTABLE = ROOT / "rust" / "target" / "release" / BINARY_NAME
 
@@ -109,6 +115,40 @@ def run_valid_stream(duration_seconds, input_rate=44_100, corrupt_samples=False)
         raise RuntimeError(f"unexpected sidecar stderr: {stderr.decode(errors='replace')}")
 
 
+def run_python_adapter_smoke():
+    """Exercise the Python adapter against the actual compiled sidecar."""
+    converter = RustAudioResampler(44_100)
+    try:
+        source = (
+            0.5
+            * np.sin(
+                2.0 * math.pi * 440.0 * np.arange(4_410, dtype=np.float64) / 44_100
+            )
+        ).astype(np.float32)
+        chunks = [source[index:index + 137] for index in range(0, 4_410, 137)]
+        output_parts = [converter.convert(chunk) for chunk in chunks]
+        fragmented_output = np.concatenate(output_parts)
+        if fragmented_output.size != 1_600:
+            raise RuntimeError(
+                f"Python adapter returned {fragmented_output.size} samples for 100 ms"
+            )
+
+        next_frame = np.zeros(4_410, dtype=np.float32)
+        second_output = converter.convert(next_frame)
+        if second_output.size != 1_600:
+            raise RuntimeError(
+                f"Python adapter returned {second_output.size} samples for next frame"
+            )
+
+        complete_output = np.concatenate((fragmented_output, second_output))
+        if not np.all(np.isfinite(complete_output)):
+            raise RuntimeError("Python adapter received non-finite output")
+        if np.any(np.abs(complete_output) > 1.0):
+            raise RuntimeError("Python adapter received out-of-range output")
+    finally:
+        converter.close()
+
+
 def run_invalid_input_checks():
     malformed = subprocess.run(
         [str(EXECUTABLE)],
@@ -142,7 +182,8 @@ def main():
     run_valid_stream(0.25, input_rate=48_000)
     run_valid_stream(0.1, corrupt_samples=True)
     run_invalid_input_checks()
-    print("Rust sidecar protocol integration checks passed.")
+    run_python_adapter_smoke()
+    print("Rust sidecar and Python adapter integration checks passed.")
     return 0
 
 
