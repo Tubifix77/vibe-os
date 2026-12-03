@@ -431,6 +431,34 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         self.assertEqual(stream.frames, int(stt.FRAME_SECONDS * stt.MIC_RATE))
         self.assertEqual(converted.size, 1600)
 
+    def test_wake_model_load_time_is_recorded_only_when_model_is_created(self):
+        old_model = stt._wake_model
+        try:
+            stt._wake_model = None
+            stt._reset_metrics("test")
+            with patch.object(stt, "WhisperModel", return_value=object()) as model:
+                first = stt._get_wake_model()
+                second = stt._get_wake_model()
+            self.assertIs(first, second)
+            model.assert_called_once_with("tiny", device="cpu", compute_type="int8")
+            self.assertGreaterEqual(stt.get_last_metrics()["wake_model_load_seconds"], 0.0)
+        finally:
+            stt._wake_model = old_model
+
+    def test_command_model_load_time_is_recorded_only_when_model_is_created(self):
+        old_model = stt._cmd_model
+        try:
+            stt._cmd_model = None
+            stt._reset_metrics("test")
+            with patch.object(stt, "WhisperModel", return_value=object()) as model:
+                first = stt._get_cmd_model()
+                second = stt._get_cmd_model()
+            self.assertIs(first, second)
+            model.assert_called_once_with("base", device="cpu", compute_type="int8")
+            self.assertGreaterEqual(stt.get_last_metrics()["command_model_load_seconds"], 0.0)
+        finally:
+            stt._cmd_model = old_model
+
     def test_command_capture_keeps_preroll_and_stops_after_silence(self):
         quiet = np.zeros(1600, dtype=np.float32)
         speech = np.full(1600, 0.1, dtype=np.float32)
