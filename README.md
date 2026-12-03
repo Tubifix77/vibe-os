@@ -106,6 +106,30 @@ python main.py
 python main.py --voice
 ```
 
+### Experimental Rust audio backend
+
+The Rust audio core is an optional side-by-side implementation. It does not
+change the default Python/SciPy path.
+
+Build it from the repository root with the Rust stable toolchain:
+
+```powershell
+cargo test --manifest-path rust/Cargo.toml
+cargo build --release --manifest-path rust/Cargo.toml
+```
+
+Only after building, opt in for a test session:
+
+```powershell
+$env:VIBEOS_AUDIO_BACKEND = "rust"
+python main.py --voice
+```
+
+The Python voice input layer will use the Rust 44.1 kHz-to-16 kHz streaming
+resampler when the executable is present. If it cannot start or stops working,
+it automatically falls back to SciPy. Leave the variable unset for the existing
+default. See [rust/README.md](rust/README.md) for the binary protocol and design.
+
 ## Development and tests
 
 Install the development dependencies and run the automated tests from the repository root:
