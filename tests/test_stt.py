@@ -1,7 +1,9 @@
 """Regression tests for the voice input text-hand-off helpers."""
 
+import sys
 import unittest
-from unittest.mock import call, patch
+from types import SimpleNamespace
+from unittest.mock import Mock, call, patch
 
 import numpy as np
 
@@ -132,6 +134,24 @@ class WakePhraseCarryOverTests(unittest.TestCase):
 
     def test_porcupine_is_disabled_without_an_access_key(self):
         with patch.dict(stt.os.environ, {"PICOVOICE_ACCESS_KEY": ""}):
+            self.assertIsNone(stt._get_porcupine())
+
+    def test_porcupine_initializes_the_builtin_computer_keyword(self):
+        engine = SimpleNamespace(sample_rate=stt.RATE)
+        create = Mock(return_value=engine)
+        module = SimpleNamespace(create=create)
+        with patch.dict(stt.os.environ, {"PICOVOICE_ACCESS_KEY": "test-key"}), patch.dict(
+            sys.modules, {"pvporcupine": module}
+        ):
+            self.assertIs(stt._get_porcupine(), engine)
+        create.assert_called_once_with(
+            access_key="test-key", keywords=[stt.WAKE_WORD]
+        )
+
+    def test_porcupine_falls_back_when_optional_package_is_missing(self):
+        with patch.dict(stt.os.environ, {"PICOVOICE_ACCESS_KEY": "test-key"}), patch.dict(
+            sys.modules, {"pvporcupine": None}
+        ):
             self.assertIsNone(stt._get_porcupine())
 
     def test_webrtc_vad_receives_valid_20ms_pcm_frames(self):
