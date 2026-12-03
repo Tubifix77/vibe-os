@@ -232,6 +232,8 @@ def main():
     for duration in (0.1, 1.0, 3.0):
         run_valid_stream(duration)
     run_valid_stream(0.25, input_rate=48_000)
+    run_valid_stream(0.1, input_rate=8_000)
+    run_valid_stream(0.1, input_rate=192_000)
     run_valid_stream(0.1, corrupt_samples=True)
     run_invalid_input_checks()
     run_python_adapter_smoke()
