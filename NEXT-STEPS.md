@@ -115,7 +115,7 @@ Measure each stage separately rather than judging only by the overall impression
 
 | Metric | What it tells us |
 |---|---|
-| Wake-word latency | How quickly "Computer" is detected |
+| Wake-word latency | Total time spent waiting for "Computer", including idle listening |
 | False activations / missed wakes | Whether wake detection is reliable |
 | End-of-speech delay | How long VAD waits after the user finishes |
 | Transcription latency | Time to turn captured audio into text |
@@ -210,7 +210,7 @@ Decide whether the long-term target is the old laptop or a newer machine. This d
 - Added parser regression tests in `tests/test_parser.py` and configuration-default tests in `tests/test_config.py`.
 - Added runtime and development dependency manifests, a lightweight test dependency manifest, and a GitHub Actions workflow for syntax checks and unit tests on Linux and Windows.
 - The Python suite now contains 44 regression tests across speech input, the Rust process adapter, parser behaviour, and configuration defaults. The Rust crate now has 22 unit tests across the library and CLI for signal processing across supported sample rates, streaming, command segmentation, non-finite sample handling, terminal stream finalization, speech-threshold validation, bounded pre-roll retention, and fragmented stdin protocol framing.
-- Added per-stage timing metrics for active audio backend, resampling, wake-engine processing, Whisper wake inference, command capture, captured audio duration, and command transcription.
+- Added per-stage timing metrics for active audio backend, resampling, total wake-wait time, wake-engine processing, Whisper wake inference, command capture, captured audio duration, and command transcription.
 - Added `scripts/voice_benchmark.py` to collect repeatable JSONL measurements without starting Ollama, Docker, the agent, or Piper. Each run now records a session header with Python version, OS/platform, requested audio/VAD backends, whether Porcupine is configured (never the key), and sample count.
 - Added `PHYSICAL-TEST-PLAN.md` with baseline, Porcupine, WebRTC VAD, and full-application validation steps, plus `TEST-LEDGER.md` as the consolidated checklist for every automated, integration, microphone, and full-app test still owed.
 - Added a one-time console warning if the audio input stream reports an overflow, so dropped microphone frames are visible during final hardware testing.
