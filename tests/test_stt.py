@@ -551,6 +551,8 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         malformed_reads = (
             np.zeros((expected_frames - 1, 1), dtype=np.float32),
             np.zeros((expected_frames, 2), dtype=np.float32),
+            # Same total sample count, but two channels and half the frames.
+            np.zeros((expected_frames // 2, 2), dtype=np.float32),
         )
         for audio in malformed_reads:
             with self.subTest(shape=audio.shape):
