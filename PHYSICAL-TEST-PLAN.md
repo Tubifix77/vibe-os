@@ -1,6 +1,6 @@
 # VibeOS Physical Test Plan
 
-This plan is intentionally separate from automated unit tests. Run it on the actual laptop and microphone only after the code changes are ready for hardware validation and the local automated checks have been completed.
+This plan is intentionally separate from automated unit tests. Run it on the actual laptop and microphone only after the code changes are ready for hardware validation and the local automated checks have been completed. Track every result in [TEST-LEDGER.md](TEST-LEDGER.md); leave items pending until they have actually been performed.
 
 Before starting this plan, ask OpenCode to follow [OPENCODE-LOCAL-VALIDATION.md](OPENCODE-LOCAL-VALIDATION.md) and run:
 
