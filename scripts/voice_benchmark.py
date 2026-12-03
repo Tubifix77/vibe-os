@@ -171,8 +171,27 @@ def interaction_record(result, redact_command=False):
     return record
 
 
+def _summarize_metrics(results, keys):
+    metrics = {}
+    for key in keys:
+        values = [
+            result[key]
+            for result in results
+            if isinstance(result.get(key), (int, float))
+            and math.isfinite(result[key])
+        ]
+        if values:
+            metrics[key] = {
+                "mean": statistics.fmean(values),
+                "median": statistics.median(values),
+                "min": min(values),
+                "max": max(values),
+            }
+    return metrics
+
+
 def summarize_interactions(results):
-    """Summarize numeric timing metrics without assuming every backend emits all fields."""
+    """Summarize timings overall and separately for each actual backend combination."""
     keys = (
         "interaction_elapsed_seconds",
         "interaction_python_cpu_seconds",
@@ -191,21 +210,24 @@ def summarize_interactions(results):
         "command_transcription_seconds",
         "resampling_seconds",
     )
-    summary = {"type": "summary", "completed_samples": len(results), "metrics": {}}
-    for key in keys:
-        values = [
-            result[key]
-            for result in results
-            if isinstance(result.get(key), (int, float))
-            and math.isfinite(result[key])
-        ]
-        if values:
-            summary["metrics"][key] = {
-                "mean": statistics.fmean(values),
-                "median": statistics.median(values),
-                "min": min(values),
-                "max": max(values),
-            }
+    summary = {
+        "type": "summary",
+        "completed_samples": len(results),
+        "metrics": _summarize_metrics(results, keys),
+        "by_backend": {},
+    }
+    groups = {}
+    for result in results:
+        audio = result.get("audio_backend", "unknown")
+        vad = result.get("vad_backend", "unknown")
+        wake = result.get("wake_backend", "unknown")
+        label = f"audio={audio}|vad={vad}|wake={wake}"
+        groups.setdefault(label, []).append(result)
+    for label, grouped_results in sorted(groups.items()):
+        summary["by_backend"][label] = {
+            "completed_samples": len(grouped_results),
+            "metrics": _summarize_metrics(grouped_results, keys),
+        }
     return summary
 
 
