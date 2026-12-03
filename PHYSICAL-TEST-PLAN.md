@@ -1,6 +1,14 @@
 # VibeOS Physical Test Plan
 
-This plan is intentionally separate from automated unit tests. Run it on the actual laptop and microphone after the code changes are ready for hardware validation.
+This plan is intentionally separate from automated unit tests. Run it on the actual laptop and microphone only after the code changes are ready for hardware validation and the local automated checks have been completed.
+
+Before starting this plan, ask OpenCode to follow [OPENCODE-LOCAL-VALIDATION.md](OPENCODE-LOCAL-VALIDATION.md) and run:
+
+```powershell
+.\\scripts\\validate_local.ps1
+```
+
+Do not treat a missing GitHub Actions result as a blocker or as evidence that tests passed. The local script is the source of the automated validation report. Keep all microphone and full-application checks below for the later physical-test phase.
 
 ## 1. Prepare
 
