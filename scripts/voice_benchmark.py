@@ -12,6 +12,7 @@ import json
 import os
 import platform
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -62,6 +63,21 @@ def collect_hardware_metadata():
     return metadata
 
 
+def collect_interaction(index):
+    """Run one wake/command cycle and return end-to-end input timing."""
+    started = time.perf_counter()
+    wait_for_wake()
+    command = listen_command()
+    elapsed = time.perf_counter() - started
+    return {
+        "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "sample": index,
+        "command": command,
+        "interaction_elapsed_seconds": elapsed,
+        **get_last_metrics(),
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description="Benchmark VibeOS voice input.")
     parser.add_argument(
@@ -104,14 +120,8 @@ def main():
     print("Say 'Computer, stop benchmark' to finish early. Press Ctrl+C to stop.")
     try:
         for index in range(1, count + 1):
-            wait_for_wake()
-            command = listen_command()
-            result = {
-                "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
-                "sample": index,
-                "command": command,
-                **get_last_metrics(),
-            }
+            result = collect_interaction(index)
+            command = result["command"]
             line = json.dumps(result, ensure_ascii=False)
             print(line, flush=True)
             if output:
