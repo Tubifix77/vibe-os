@@ -199,8 +199,8 @@ Decide whether the long-term target is the old laptop or a newer machine. This d
 - Added speech gating so Whisper Tiny is run on detected speech candidates rather than continuously transcribing silence.
 - Replaced general-purpose resampling with `scipy.signal.resample_poly` for the fixed 44.1 kHz to 16 kHz conversion.
 - Kept the existing `Computer` wake phrase, Tiny/Base Whisper model choices, CPU int8 configuration, English transcription, 0.02 threshold, 1.5-second command silence setting, and 15-second command cap.
-- Fixed a wake-to-command hand-off edge case: if the user says "Computer, do this" in one uninterrupted utterance, the words after "Computer" are retained and prepended to the next command capture rather than being discarded.
-- Added unit regression tests for extracting the command text after the wake phrase in `tests/test_stt.py`.
+- Fixed the wake-to-command hand-off: if the user says "Computer, do this" in one uninterrupted utterance, the wake listener retains that audio and the existing Base model transcribes it as the command. This avoids both losing the command and waiting for a second utterance.
+- Added unit regression tests for wake-phrase parsing and the inline-audio hand-off in `tests/test_stt.py`.
 
 ### Validation still required
 
@@ -208,4 +208,4 @@ These changes have been committed but have not been run against the user's actua
 
 ### Next engineering step
 
-Implement a dedicated local wake-word detector behind the existing `wait_for_wake()` interface, but first verify model support for the exact "Computer" wake phrase. Then add VAD behind the existing command capture interface. Profile the remaining audio overhead before introducing Rust. Do not change Ollama, Docker, the agent prompt, or Piper as part of this work.
+Verify dedicated local wake-word options for the exact "Computer" phrase before adding another dependency. Then add VAD behind the existing command capture interface. Profile the remaining audio overhead before introducing Rust. Do not change Ollama, Docker, the agent prompt, or Piper as part of this work.
