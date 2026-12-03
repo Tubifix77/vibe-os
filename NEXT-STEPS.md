@@ -189,3 +189,23 @@ Rust can improve the application-side audio infrastructure: capture, buffering, 
 ### Decision to revisit
 
 Decide whether the long-term target is the old laptop or a newer machine. This determines how aggressively to optimise for CPU-only inference, memory use, and small models. Also confirm whether voice input needs English only or both Danish and English.
+
+
+## Implementation progress
+
+### First incremental change on main
+
+- Preserved the original Python modules under `legacy/vibe_os/` for reference.
+- Kept the existing active application modules, configuration values, agent loop, Ollama model, Docker sandbox, and Piper TTS in place.
+- Reworked `vibe_os/stt.py` to use a persistent `sounddevice.InputStream` while listening, instead of repeatedly starting blocking `sd.rec()` recordings.
+- Added short-frame speech gating so Whisper Tiny is run on detected speech candidates rather than continuously transcribing silence.
+- Replaced the general `scipy.signal.resample` call with `scipy.signal.resample_poly` for the fixed 44.1 kHz to 16 kHz conversion.
+- Kept the existing `Computer` wake phrase, Tiny/Base Whisper model choices, CPU int8 configuration, English transcription, 0.02 threshold, 1.5-second command silence setting, and 15-second command cap.
+
+### Validation still required
+
+This change has been committed to the repository but has not been exercised against the user's actual microphone, drivers, or target hardware. Test both text mode and voice mode on the target machine before treating the refactor as complete. Measure wake-word responsiveness and command transcription accuracy, and watch for microphone overflow or missed first words.
+
+### Next engineering step
+
+After the Python streaming change is tested, profile the remaining audio overhead. Then introduce a small Rust audio-capture/streaming component behind a stable interface if profiling justifies it. Do not change Ollama, Docker, the agent prompt, or Piper as part of that work.
