@@ -1,19 +1,33 @@
-"""VibeOS Computer — speech-to-text via faster-whisper."""
+"""VibeOS Computer — low-latency local speech input.
+
+First incremental voice-pipeline refactor:
+- Keep the existing wake phrase and Whisper models/settings.
+- Keep the microphone stream open while waiting, rather than repeatedly
+  starting/stopping sounddevice.rec().
+- Do not run Whisper on silence: only transcribe detected speech.
+- Use polyphase resampling, which is more efficient for this fixed rate ratio.
+"""
+
+from collections import deque
 
 import numpy as np
 import sounddevice as sd
 from faster_whisper import WhisperModel
+from scipy.signal import resample_poly
 
 RATE = 16000
 MIC_RATE = 44100
 WAKE_WORD = "computer"
 SILENCE_THRESHOLD = 0.02
-SILENCE_DURATION = 1.5  # seconds
-WAKE_CHUNK = 2  # seconds per wake listen
+SILENCE_DURATION = 1.5  # seconds; preserve the existing command end-of-speech setting
+WAKE_CHUNK = 2  # retained as the maximum wake candidate window (seconds)
 MAX_LISTEN = 15  # max seconds for command
 
-# Load tiny model for wake word (fast, low quality)
-# Load small model for commands (slower, better)
+# Audio is read in short frames from a persistent InputStream.
+FRAME_SECONDS = 0.1
+WAKE_SILENCE = 0.6
+PRE_ROLL_FRAMES = 3
+
 _wake_model = None
 _cmd_model = None
 
@@ -22,9 +36,8 @@ def _get_wake_model():
     global _wake_model
     if _wake_model is None:
         print("Loading wake word model...", flush=True)
+        _wake_model = WhisperModel("tiny", device="cpu", compute_type="int8")
         print("Ready. Say Computer...", flush=True)
-        _wake_model = WhisperModel(
-            "tiny", device="cpu", compute_type="int8")
     return _wake_model
 
 
@@ -32,71 +45,144 @@ def _get_cmd_model():
     global _cmd_model
     if _cmd_model is None:
         print("Loading command model...", flush=True)
-        _cmd_model = WhisperModel(
-            "base", device="cpu", compute_type="int8")
+        _cmd_model = WhisperModel("base", device="cpu", compute_type="int8")
     return _cmd_model
 
 
+def _read_frame(stream):
+    """Read one microphone frame and convert it to mono 16 kHz float audio."""
+    frames = int(FRAME_SECONDS * MIC_RATE)
+    audio, overflowed = stream.read(frames)
+    if overflowed:
+        # Keep the audio flowing; a dropped frame is preferable to blocking the
+        # whole voice loop while trying to recover.
+        pass
+    mono = np.asarray(audio, dtype=np.float32).reshape(-1)
+    return resample_poly(mono, 160, 441).astype(np.float32, copy=False)
+
+
+def _peak(audio):
+    return float(np.max(np.abs(audio))) if audio.size else 0.0
+
+
 def record_chunk(duration):
-    """Record audio for given duration, return numpy array."""
-    audio = sd.rec(
-        int(duration * MIC_RATE),
-        samplerate=MIC_RATE,
-        channels=1,
-        dtype="float32")
-    sd.wait()
-    a = audio.flatten()
-    n = int(len(a) * RATE / MIC_RATE)
-    from scipy.signal import resample
-    return resample(a, n).astype(np.float32)
-
-
-def record_until_silence():
+    """Compatibility helper: record a fixed duration using a streaming input."""
     chunks = []
-    silent = 0
-    needed = int(SILENCE_DURATION / 0.5)
-    print("  [listening]", flush=True)
-    for _ in range(int(MAX_LISTEN / 0.5)):
-        c = record_chunk(0.5)
-        chunks.append(c)
-        if np.max(np.abs(c)) < SILENCE_THRESHOLD:
-            silent += 1
-            if silent >= needed:
-                break
-        else:
-            silent = 0
+    remaining = max(0, int(duration / FRAME_SECONDS))
+    with sd.InputStream(
+        samplerate=MIC_RATE, channels=1, dtype="float32"
+    ) as stream:
+        for _ in range(remaining):
+            chunks.append(_read_frame(stream))
+    if not chunks:
+        return np.zeros(0, dtype=np.float32)
     return np.concatenate(chunks)
 
 
+def record_until_silence():
+    """Capture speech with pre-roll and stop after the configured silence."""
+    print("  [listening]", flush=True)
+    pre_roll = deque(maxlen=PRE_ROLL_FRAMES)
+    chunks = []
+    started = False
+    silent_seconds = 0.0
+    elapsed = 0.0
+
+    with sd.InputStream(
+        samplerate=MIC_RATE, channels=1, dtype="float32"
+    ) as stream:
+        while elapsed < MAX_LISTEN:
+            frame = _read_frame(stream)
+            elapsed += FRAME_SECONDS
+            loud = _peak(frame) >= SILENCE_THRESHOLD
+
+            if not started:
+                pre_roll.append(frame)
+                if loud:
+                    started = True
+                    chunks.extend(pre_roll)
+                    pre_roll.clear()
+                continue
+
+            chunks.append(frame)
+            if loud:
+                silent_seconds = 0.0
+            else:
+                silent_seconds += FRAME_SECONDS
+                if silent_seconds >= SILENCE_DURATION:
+                    break
+
+    if not chunks:
+        return np.zeros(0, dtype=np.float32)
+    return np.concatenate(chunks).astype(np.float32, copy=False)
+
+
 def transcribe(audio, model):
-    segs, _ = model.transcribe(audio, beam_size=1, language="en")
-    return " ".join(s.text for s in segs).strip()
+    if audio is None or len(audio) == 0:
+        return ""
+    segments, _ = model.transcribe(audio, beam_size=1, language="en")
+    return " ".join(segment.text for segment in segments).strip()
 
 
 def wait_for_wake():
-    import time
-    time.sleep(0.5)
-    """Listen for wake word. Returns True when heard."""
-    m = _get_wake_model()
-    while True:
-        audio = record_chunk(WAKE_CHUNK)
-        text = transcribe(audio, m).lower()
-        if WAKE_WORD in text:
-            return True
+    """Wait for the existing 'Computer' wake phrase, transcribing speech only."""
+    model = _get_wake_model()
+    pre_roll = deque(maxlen=PRE_ROLL_FRAMES)
+    candidate = []
+    speech_active = False
+    silence_seconds = 0.0
+    candidate_seconds = 0.0
+
+    print("Listening for wake word: Computer", flush=True)
+    with sd.InputStream(
+        samplerate=MIC_RATE, channels=1, dtype="float32"
+    ) as stream:
+        while True:
+            frame = _read_frame(stream)
+            loud = _peak(frame) >= SILENCE_THRESHOLD
+
+            if not speech_active:
+                pre_roll.append(frame)
+                if not loud:
+                    continue
+                speech_active = True
+                candidate.extend(pre_roll)
+                pre_roll.clear()
+                candidate_seconds = len(candidate) * FRAME_SECONDS
+                silence_seconds = 0.0
+                continue
+
+            candidate.append(frame)
+            candidate_seconds += FRAME_SECONDS
+            if loud:
+                silence_seconds = 0.0
+            else:
+                silence_seconds += FRAME_SECONDS
+
+            # Run Whisper once per spoken phrase, not once per silent 2s window.
+            if silence_seconds >= WAKE_SILENCE or candidate_seconds >= max(6.0, WAKE_CHUNK * 3):
+                audio = np.concatenate(candidate).astype(np.float32, copy=False)
+                heard = transcribe(audio, model).lower()
+                if WAKE_WORD in heard:
+                    print("Wake word detected.", flush=True)
+                    return True
+                candidate = []
+                pre_roll.clear()
+                speech_active = False
+                silence_seconds = 0.0
+                candidate_seconds = 0.0
 
 
 def listen_command():
-    """Record and transcribe a command after wake word."""
-    m = _get_cmd_model()
+    """Record and transcribe a command after the wake phrase."""
+    model = _get_cmd_model()
     audio = record_until_silence()
-    text = transcribe(audio, m)
-    return text
+    return transcribe(audio, model)
 
 
 if __name__ == "__main__":
     print("Say 'Computer' to activate...")
     wait_for_wake()
-    print("Wake word detected!")
     print("Speak your command...")
-    cmd = listen_command()
-    print(f"You said: {cmd}")
+    command = listen_command()
+    print(f"You said: {command}")
