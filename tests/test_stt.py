@@ -219,6 +219,32 @@ class WakePhraseCarryOverTests(unittest.TestCase):
             stt.get_last_metrics()["wake_endpoint_delay_seconds"], 0.6
         )
 
+    def test_porcupine_runtime_failure_releases_cached_engine(self):
+        class BrokenPorcupine:
+            sample_rate = stt.RATE
+            frame_length = 512
+
+            def __init__(self):
+                self.delete = Mock()
+
+            def process(self, _frame):
+                raise RuntimeError("decoder failed")
+
+        engine = BrokenPorcupine()
+        stt._porcupine_engine = engine
+        speech = np.full(1600, 0.1, dtype=np.float32)
+        with patch.object(stt, "_get_vad", return_value=None), patch.object(
+            stt.sd, "InputStream"
+        ) as input_stream, patch.object(
+            stt, "_read_frame", return_value=speech
+        ):
+            input_stream.return_value.__enter__.return_value = object()
+            with self.assertRaisesRegex(RuntimeError, "decoder failed"):
+                stt._wait_for_wake_porcupine(engine)
+
+        engine.delete.assert_called_once_with()
+        self.assertIsNone(stt._porcupine_engine)
+
     def test_porcupine_is_disabled_without_an_access_key(self):
         with patch.dict(stt.os.environ, {"PICOVOICE_ACCESS_KEY": ""}):
             self.assertIsNone(stt._get_porcupine())
