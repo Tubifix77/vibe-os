@@ -141,6 +141,7 @@ def wait_for_wake():
     recognized words after the wake phrase for listen_command().
     """
     global _pending_command_audio
+    _pending_command_audio = None
     model = _get_wake_model()
     pre_roll = deque(maxlen=PRE_ROLL_FRAMES)
     candidate = []
