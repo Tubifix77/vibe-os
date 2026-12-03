@@ -515,6 +515,38 @@ class WakePhraseCarryOverTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, message):
                     stt._stt_runtime_options()
 
+    def test_both_whisper_models_use_the_selected_runtime_options(self):
+        old_wake_model, old_cmd_model = stt._wake_model, stt._cmd_model
+        try:
+            stt._wake_model = None
+            stt._cmd_model = None
+            wake_model, command_model = object(), object()
+            with patch.dict(
+                stt.os.environ,
+                {
+                    "VIBEOS_STT_DEVICE": "cuda",
+                    "VIBEOS_STT_COMPUTE_TYPE": "float16",
+                },
+                clear=True,
+            ), patch.object(
+                stt, "WhisperModel", side_effect=[wake_model, command_model]
+            ) as model:
+                stt._reset_metrics("test")
+                self.assertIs(stt._get_wake_model(), wake_model)
+                self.assertIs(stt._get_cmd_model(), command_model)
+
+            self.assertEqual(
+                model.call_args_list,
+                [
+                    call("tiny", device="cuda", compute_type="float16"),
+                    call("base", device="cuda", compute_type="float16"),
+                ],
+            )
+            self.assertEqual(stt.get_last_metrics()["stt_device"], "cuda")
+            self.assertEqual(stt.get_last_metrics()["stt_compute_type"], "float16")
+        finally:
+            stt._wake_model, stt._cmd_model = old_wake_model, old_cmd_model
+
     def test_wake_model_load_time_is_recorded_only_when_model_is_created(self):
         old_model = stt._wake_model
         try:
