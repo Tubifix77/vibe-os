@@ -167,11 +167,11 @@ Repeat the most important checks on the older laptop. Do not assume the newer ta
 
 Keep the generated JSONL files and note any incorrect transcripts or missed/false detections. The useful comparison is:
 
-| Configuration | Wake reliability | Wake CPU time | Command capture | STT time | Transcript quality |
-|---|---|---:|---:|---:|---|
-| Whisper Tiny + amplitude gate | | | | | |
-| Porcupine + amplitude gate | | | | | |
-| Porcupine + WebRTC VAD | | | | |
-| Porcupine + WebRTC VAD + Rust resampler | | | | | |
+| Configuration | Wake reliability | Wake CPU time | Python CPU / interaction | Rust CPU / interaction | End RSS (Python / Rust) | Command capture | STT time | Transcript quality |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| Whisper Tiny + amplitude gate | | | | | | | | |
+| Porcupine + amplitude gate | | | | | | | | |
+| Porcupine + WebRTC VAD | | | | | | | | |
+| Porcupine + WebRTC VAD + Rust resampler | | | | | | | | |
 
 Do not change the LLM, Docker, parser, Piper, or existing application defaults while collecting these results. This keeps the comparison focused on voice input.
