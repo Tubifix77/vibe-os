@@ -139,16 +139,21 @@ class RustAudioAdapterTests(unittest.TestCase):
     def test_invalid_sidecar_output_closes_process_and_is_rejected(
         self, _is_file, popen, _register
     ):
-        process = FakeProcess(np.full(1600, np.nan, dtype="<f4").tobytes())
-        popen.return_value = process
-        converter = RustAudioResampler(44_100)
+        for invalid_output in (
+            np.full(1600, np.nan, dtype="<f4"),
+            np.full(1600, 1.01, dtype="<f4"),
+        ):
+            with self.subTest(sample=invalid_output[0]):
+                process = FakeProcess(invalid_output.tobytes())
+                popen.return_value = process
+                converter = RustAudioResampler(44_100)
 
-        with self.assertRaisesRegex(RuntimeError, "returned invalid audio"):
-            converter.convert(np.zeros(4410, dtype=np.float32))
+                with self.assertRaisesRegex(RuntimeError, "returned invalid audio"):
+                    converter.convert(np.zeros(4410, dtype=np.float32))
 
-        self.assertTrue(converter.closed)
-        self.assertTrue(process.waited)
-        self.assertTrue(process.stdout.closed)
+                self.assertTrue(converter.closed)
+                self.assertTrue(process.waited)
+                self.assertTrue(process.stdout.closed)
 
     @patch("vibe_os.rust_audio.atexit.register")
     @patch("vibe_os.rust_audio.subprocess.Popen")
