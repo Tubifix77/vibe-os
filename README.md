@@ -74,6 +74,23 @@ $env:PICOVOICE_ACCESS_KEY = "your-access-key"
 
 The wake-word model processes audio locally. Keep the key in your environment; never commit it to the repository. If the key is absent or Porcupine cannot initialize, VibeOS automatically uses its existing Whisper Tiny wake detector instead.
 
+### Optional voice activity detection
+
+For noise-robust speech start/end detection, install the lightweight WebRTC VAD option:
+
+```bash
+python -m pip install -r requirements-vad.txt
+```
+
+Enable it before launching:
+
+```powershell
+$env:VIBEOS_VAD = "webrtcvad"
+$env:VIBEOS_VAD_AGGRESSIVENESS = "2"
+```
+
+Aggressiveness ranges from 0 (least aggressive) to 3 (most aggressive). If WebRTC VAD is not enabled or cannot be loaded, the original `SILENCE_THRESHOLD=0.02` amplitude gate remains the fallback. The existing 0.6-second wake endpoint, 1.5-second command silence, and 15-second command cap are unchanged.
+
 ## Usage
 
 The application modules live in the `vibe_os/` directory. Run the entry point from that directory so its existing local imports resolve correctly:
@@ -111,5 +128,5 @@ MIT
 ## Development notes
 
 - The original Python implementation is preserved in `legacy/vibe_os/` as a reference snapshot.
-- The active voice input refactor is in `vibe_os/stt.py`. It keeps the existing `Computer` wake phrase, Whisper model choices, language, and command timing settings while moving microphone capture to a persistent input stream. Porcupine is optional and requires a locally configured Picovoice AccessKey; Whisper Tiny remains the fallback.
+- The active voice input refactor is in `vibe_os/stt.py`. It keeps the existing `Computer` wake phrase, Whisper model choices, language, and command timing settings while using short reads from a streaming input. Porcupine and WebRTC VAD are optional; Whisper Tiny and the original amplitude threshold remain the fallback paths.
 - Hardware validation is still required; see `NEXT-STEPS.md` for the staged Rust/audio roadmap and measurements to collect.
