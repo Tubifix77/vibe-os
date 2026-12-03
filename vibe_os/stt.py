@@ -34,6 +34,8 @@ _wake_model = None
 _cmd_model = None
 _pending_command_audio = None
 _audio_overflow_warning_emitted = False
+_vad = None
+_vad_initialized = False
 
 
 def _get_porcupine():
@@ -72,6 +74,51 @@ def _get_porcupine():
             flush=True,
         )
         return None
+
+
+def _get_vad():
+    """Load optional WebRTC VAD when explicitly enabled in the environment."""
+    global _vad, _vad_initialized
+    if _vad_initialized:
+        return _vad
+    _vad_initialized = True
+
+    enabled = os.environ.get("VIBEOS_VAD", "").strip().lower()
+    if enabled not in ("webrtc", "webrtcvad", "1", "true", "yes"):
+        return None
+
+    try:
+        import webrtcvad
+    except ImportError:
+        print(
+            "WebRTC VAD is enabled but webrtcvad is not installed; "
+            "using the existing amplitude threshold.",
+            flush=True,
+        )
+        return None
+
+    try:
+        aggressiveness = int(os.environ.get("VIBEOS_VAD_AGGRESSIVENESS", "2"))
+        aggressiveness = max(0, min(3, aggressiveness))
+    except ValueError:
+        aggressiveness = 2
+    _vad = webrtcvad.Vad(aggressiveness)
+    print(f"WebRTC VAD enabled (aggressiveness {aggressiveness}).", flush=True)
+    return _vad
+
+
+def _is_speech(audio, vad=None):
+    """Classify a 100 ms frame using WebRTC VAD or the legacy level threshold."""
+    if vad is None:
+        return _peak(audio) >= SILENCE_THRESHOLD
+
+    pcm = np.clip(np.rint(audio * 32767.0), -32768, 32767).astype(np.int16)
+    vad_frame_samples = int(RATE * 0.02)  # WebRTC VAD accepts 10/20/30 ms frames.
+    for start in range(0, pcm.size - vad_frame_samples + 1, vad_frame_samples):
+        frame = pcm[start:start + vad_frame_samples]
+        if vad.is_speech(frame.tobytes(), RATE):
+            return True
+    return False
 
 
 def _get_wake_model():
@@ -142,13 +189,14 @@ def record_until_silence():
     silent_frames = 0
     max_frames = int(round(MAX_LISTEN / FRAME_SECONDS))
     silence_limit_frames = int(round(SILENCE_DURATION / FRAME_SECONDS))
+    vad = _get_vad()
 
     with sd.InputStream(
         samplerate=MIC_RATE, channels=1, dtype="float32"
     ) as stream:
         for _ in range(max_frames):
             frame = _read_frame(stream)
-            loud = _peak(frame) >= SILENCE_THRESHOLD
+            loud = _is_speech(frame, vad)
 
             if not started:
                 pre_roll.append(frame)
@@ -185,6 +233,7 @@ def _wait_for_wake_porcupine(engine):
     audio_buffer = np.zeros(0, dtype=np.int16)
     silence_limit = int(round(WAKE_SILENCE / FRAME_SECONDS))
     max_frames = int(round(MAX_LISTEN / FRAME_SECONDS))
+    vad = _get_vad()
 
     print("Listening for wake word: Computer (Porcupine)", flush=True)
     try:
@@ -218,7 +267,7 @@ def _wait_for_wake_porcupine(engine):
                         break
                     frame = _read_frame(stream)
                     captured.append(frame)
-                    if _peak(frame) >= SILENCE_THRESHOLD:
+                    if _is_speech(frame, vad):
                         silent_frames = 0
                     else:
                         silent_frames += 1
@@ -249,6 +298,7 @@ def wait_for_wake():
         return _wait_for_wake_porcupine(porcupine)
 
     model = _get_wake_model()
+    vad = _get_vad()
     pre_roll = deque(maxlen=PRE_ROLL_FRAMES)
     candidate = []
     speech_active = False
@@ -265,7 +315,7 @@ def wait_for_wake():
     ) as stream:
         while True:
             frame = _read_frame(stream)
-            loud = _peak(frame) >= SILENCE_THRESHOLD
+            loud = _is_speech(frame, vad)
 
             if not speech_active:
                 pre_roll.append(frame)
