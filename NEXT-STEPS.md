@@ -1,6 +1,6 @@
 # Vibe-OS — Next Steps: Voice Input Improvements
 
-**Status:** In progress  
+**Status:** Implementation complete; physical validation pending  
 **Scope:** Improve Phase 4 voice input without rewriting the agent, parser, Docker sandbox, Ollama integration, or Piper output.
 
 ## Why this is the next step
@@ -198,7 +198,7 @@ Decide whether the long-term target is the old laptop or a newer machine. This d
 - Preserved the original Python modules under `legacy/vibe_os/` for reference.
 - Kept the active application modules, configuration values, agent loop, Ollama model, Docker sandbox, and Piper TTS in place.
 - Reworked `vibe_os/stt.py` to use short reads from `sounddevice.InputStream` instead of repeatedly starting blocking `sd.rec()` recordings.
-- Added optional Porcupine on-device detection for the built-in "Computer" wake phrase. The fallback Whisper Tiny path remains available without an AccessKey. Added `requirements-wakeword.txt` and documented environment-variable setup.
+- Added optional Porcupine on-device detection for the built-in "Computer" wake phrase. The fallback Whisper Tiny path remains available without an AccessKey and is also used if Porcupine fails at runtime. Added configurable sensitivity, `requirements-wakeword.txt`, and environment-variable setup documentation.
 - Added optional WebRTC VAD using valid 20 ms PCM frames, with configurable aggressiveness and the original amplitude threshold as the default/fallback. Added `requirements-vad.txt` and setup documentation.
 - Added speech gating so Whisper Tiny is run on detected speech candidates rather than continuously transcribing silence.
 - Replaced general-purpose resampling with `scipy.signal.resample_poly` for the fixed 44.1 kHz to 16 kHz conversion.
@@ -208,7 +208,8 @@ Decide whether the long-term target is the old laptop or a newer machine. This d
 - Replaced floating-point elapsed-time loops with integer frame counters so the 15-second maximum and silence boundaries do not drift by extra frames.
 - Added unit regression tests for wake-phrase parsing, inline-audio hand-off, long utterance retention, Porcupine frame buffering and fallback, WebRTC VAD frame format, 44.1 kHz-to-16 kHz frame sizing, and command-capture pre-roll/silence boundaries in `tests/test_stt.py`.
 - Added parser regression tests in `tests/test_parser.py` and configuration-default tests in `tests/test_config.py`.
-- Added runtime and development dependency manifests, a lightweight test dependency manifest, and a GitHub Actions workflow for automated unit tests.
+- Added runtime and development dependency manifests, a lightweight test dependency manifest, and a GitHub Actions workflow for syntax checks and unit tests on Linux and Windows.
+- The automated suite now contains 31 regression tests across speech input, parser behaviour, and configuration defaults.
 - Added per-stage timing metrics for wake-engine processing, Whisper wake inference, command capture, captured audio duration, and command transcription.
 - Added `scripts/voice_benchmark.py` to collect repeatable JSONL measurements without starting Ollama, Docker, the agent, or Piper.
 - Added `PHYSICAL-TEST-PLAN.md` with baseline, Porcupine, WebRTC VAD, and full-application validation steps.
