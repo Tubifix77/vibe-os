@@ -532,6 +532,31 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         self.assertEqual(read_frame.call_count, 3)
         self.assertEqual(captured.size, 3 * 1600)
 
+    def test_compatibility_record_chunk_rounds_half_frame_up(self):
+        with patch.object(stt.sd, "InputStream") as input_stream, patch.object(
+            stt, "_read_frame", return_value=np.zeros(1600, dtype=np.float32)
+        ) as read_frame:
+            input_stream.return_value.__enter__.return_value = object()
+            captured = stt.record_chunk(0.05)
+
+        self.assertEqual(read_frame.call_count, 1)
+        self.assertEqual(captured.size, 1600)
+
+    def test_compatibility_record_chunk_zero_duration_does_not_open_microphone(self):
+        with patch.object(stt.sd, "InputStream") as input_stream:
+            captured = stt.record_chunk(0)
+
+        self.assertEqual(captured.size, 0)
+        input_stream.assert_not_called()
+
+    def test_compatibility_record_chunk_rejects_invalid_durations(self):
+        for duration in (-0.1, float("nan"), float("inf"), float("-inf"), "invalid", None):
+            with self.subTest(duration=duration):
+                with patch.object(stt.sd, "InputStream") as input_stream:
+                    with self.assertRaises(ValueError):
+                        stt.record_chunk(duration)
+                input_stream.assert_not_called()
+
     def test_command_capture_keeps_preroll_and_stops_after_silence(self):
         quiet = np.zeros(1600, dtype=np.float32)
         speech = np.full(1600, 0.1, dtype=np.float32)
