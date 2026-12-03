@@ -32,45 +32,62 @@ def run_valid_stream(duration_seconds, input_rate=44_100):
         bufsize=0,
     )
     output_parts = []
+    reader_errors = []
 
     def drain_stdout():
-        while True:
-            chunk = process.stdout.read(8192)
-            if not chunk:
-                break
-            output_parts.append(chunk)
+        try:
+            while True:
+                chunk = process.stdout.read(8192)
+                if not chunk:
+                    break
+                output_parts.append(chunk)
+        except Exception as exc:
+            reader_errors.append(exc)
 
     reader = threading.Thread(target=drain_stdout, daemon=True)
     reader.start()
-    # Deliberately split writes at non-float boundaries to exercise the CLI
-    # carry buffer as well as the operating-system pipe.
-    offsets = (1, 3, 10, 41, 4094, 8197, 16381, len(payload))
-    start = 0
-    for end in offsets:
-        if start >= len(payload):
-            break
-        view = memoryview(payload[start:end])
-        while view:
-            written = process.stdin.write(view)
-            if not written:
-                raise RuntimeError("sidecar stopped accepting input")
-            view = view[written:]
-        process.stdin.flush()
-        start = end
-    if start < len(payload):
-        view = memoryview(payload[start:])
-        while view:
-            written = process.stdin.write(view)
-            if not written:
-                raise RuntimeError("sidecar stopped accepting input")
-            view = view[written:]
-    process.stdin.close()
-    reader.join(timeout=10)
-    if reader.is_alive():
-        process.kill()
-        raise RuntimeError("sidecar stdout did not close within 10 seconds")
-    stderr = process.stderr.read()
-    return_code = process.wait(timeout=10)
+    try:
+        # Deliberately split writes at non-float boundaries to exercise the CLI
+        # carry buffer as well as the operating-system pipe.
+        offsets = (1, 3, 10, 41, 4094, 8197, 16381, len(payload))
+        start = 0
+        for end in offsets:
+            if start >= len(payload):
+                break
+            view = memoryview(payload[start:end])
+            while view:
+                written = process.stdin.write(view)
+                if not written:
+                    raise RuntimeError("sidecar stopped accepting input")
+                view = view[written:]
+            process.stdin.flush()
+            start = end
+        if start < len(payload):
+            view = memoryview(payload[start:])
+            while view:
+                written = process.stdin.write(view)
+                if not written:
+                    raise RuntimeError("sidecar stopped accepting input")
+                view = view[written:]
+        process.stdin.close()
+        reader.join(timeout=10)
+        if reader.is_alive():
+            raise RuntimeError("sidecar stdout did not close within 10 seconds")
+        if reader_errors:
+            raise RuntimeError(f"failed while reading sidecar stdout: {reader_errors[0]}")
+        stderr = process.stderr.read()
+        return_code = process.wait(timeout=10)
+    finally:
+        # Do not leak a child process or a blocked reader thread when a pipe
+        # assertion fails halfway through the integration test.
+        if process.poll() is None:
+            try:
+                process.stdin.close()
+            except (OSError, ValueError):
+                pass
+            process.kill()
+            process.wait(timeout=10)
+        reader.join(timeout=2)
     output = b"".join(output_parts)
     if return_code != 0:
         raise RuntimeError(f"sidecar exited {return_code}: {stderr.decode(errors='replace')}")
