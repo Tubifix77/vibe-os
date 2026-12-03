@@ -209,16 +209,16 @@ Decide whether the long-term target is the old laptop or a newer machine. This d
 - Added unit regression tests for wake-phrase parsing, inline-audio hand-off, long utterance retention, Porcupine frame buffering and fallback, WebRTC VAD frame format, 44.1 kHz-to-16 kHz frame sizing, and command-capture pre-roll/silence boundaries in `tests/test_stt.py`.
 - Added parser regression tests in `tests/test_parser.py` and configuration-default tests in `tests/test_config.py`.
 - Added runtime and development dependency manifests, a lightweight test dependency manifest, and a GitHub Actions workflow for syntax checks and unit tests on Linux and Windows.
-- The Python suite now contains 39 regression tests across speech input, the Rust process adapter, parser behaviour, and configuration defaults. The Rust crate adds 14 unit tests for signal processing, streaming, and command-segmentation behaviour.
+- The Python suite now contains 39 regression tests across speech input, the Rust process adapter, parser behaviour, and configuration defaults. The Rust crate now has 16 unit tests for signal processing, streaming, command segmentation, and non-finite sample handling.
 - Added per-stage timing metrics for active audio backend, resampling, wake-engine processing, Whisper wake inference, command capture, captured audio duration, and command transcription.
 - Added `scripts/voice_benchmark.py` to collect repeatable JSONL measurements without starting Ollama, Docker, the agent, or Piper. Each run now records a session header with Python version, OS/platform, requested audio/VAD backends, whether Porcupine is configured (never the key), and sample count.
-- Added `PHYSICAL-TEST-PLAN.md` with baseline, Porcupine, WebRTC VAD, and full-application validation steps.
+- Added `PHYSICAL-TEST-PLAN.md` with baseline, Porcupine, WebRTC VAD, and full-application validation steps, plus `TEST-LEDGER.md` as the consolidated checklist for every automated, integration, microphone, and full-app test still owed.
 - Added a one-time console warning if the audio input stream reports an overflow, so dropped microphone frames are visible during final hardware testing.
 - Added `vibe_os/__init__.py` and corrected the README launch instructions to run the entry point from the application directory.
 
 ### Validation still required
 
-No CI result is required to continue development, and no one should wait for GitHub Actions. The assistant environment does not have a Rust compiler, so compilation and executable tests must be run locally later with OpenCode. The new `scripts/validate_local.ps1` runs Python syntax checks, Python regression tests, Rust formatting, Rust unit tests, and a Rust release build where the toolchains are installed. See `OPENCODE-LOCAL-VALIDATION.md` for the exact handoff instructions. These checks do not require a microphone. Physical validation remains a separate final phase using `PHYSICAL-TEST-PLAN.md` and `scripts/voice_benchmark.py`.
+No CI result is required to continue development, and no one should wait for GitHub Actions. The assistant environment does not have a Rust compiler, so compilation and executable tests must be run locally later with OpenCode. The new `scripts/validate_local.ps1` runs Python syntax checks, Python regression tests, Rust formatting, Rust unit tests, and a Rust release build where the toolchains are installed. See `OPENCODE-LOCAL-VALIDATION.md` for the exact handoff instructions. Track every result in `TEST-LEDGER.md`; no item is complete until its actual command or physical procedure has been run and recorded. These checks do not require a microphone. Physical validation remains a separate final phase using `PHYSICAL-TEST-PLAN.md` and `scripts/voice_benchmark.py`.
 
 ### Rust sidecar implementation (in progress)
 
@@ -232,7 +232,7 @@ An isolated Rust audio crate now lives in `rust/`, alongside the Python implemen
 - Added Rust unit tests for duration, live frame output, chunk-boundary invariance, bounded memory, passband response, anti-alias filtering, frame buffering, level measurement, and command segmentation, plus Python tests for the subprocess bridge, fallback, and context-managed process cleanup.
 - Added a cross-platform GitHub Actions job to format, test, and build the Rust crate on Linux and Windows.
 
-The Rust code has not yet been compiled in this environment because the Rust toolchain is unavailable here. Treat it as unverified until OpenCode runs the local formatting, test, and release-build commands. GitHub Actions is optional and is not a blocker. The default Python audio path remains unchanged.
+The Rust code has not yet been compiled in this environment because the Rust toolchain is unavailable here. Its resampler and segmenter now sanitize non-finite samples to silence, with regression tests to prevent corrupt floating-point input from contaminating the stream. Treat it as unverified until OpenCode runs the local formatting, test, and release-build commands. GitHub Actions is optional and is not a blocker. The default Python audio path remains unchanged.
 
 ### Next engineering step
 
