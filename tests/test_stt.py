@@ -550,7 +550,17 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         input_stream.assert_not_called()
 
     def test_compatibility_record_chunk_rejects_invalid_durations(self):
-        for duration in (-0.1, float("nan"), float("inf"), float("-inf"), "invalid", None):
+        for duration in (
+            -0.1,
+            float("nan"),
+            float("inf"),
+            float("-inf"),
+            "0.1",
+            "invalid",
+            None,
+            True,
+            np.bool_(True),
+        ):
             with self.subTest(duration=duration):
                 with patch.object(stt.sd, "InputStream") as input_stream:
                     with self.assertRaises(ValueError):
