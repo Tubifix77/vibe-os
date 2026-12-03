@@ -56,6 +56,17 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         record.assert_called_once_with()
         decode.assert_called_once_with("audio", model)
 
+    def test_audio_frame_resamples_from_44100_to_16000(self):
+        class FakeStream:
+            def read(self, frames):
+                self.frames = frames
+                return np.ones((frames, 1), dtype=np.float32), False
+
+        stream = FakeStream()
+        converted = stt._read_frame(stream)
+        self.assertEqual(stream.frames, int(stt.FRAME_SECONDS * stt.MIC_RATE))
+        self.assertEqual(converted.size, 1600)
+
     def test_command_capture_keeps_preroll_and_stops_after_silence(self):
         quiet = np.zeros(1600, dtype=np.float32)
         speech = np.full(1600, 0.1, dtype=np.float32)
