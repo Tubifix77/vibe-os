@@ -158,6 +158,7 @@ class RustAudioAdapterTests(unittest.TestCase):
         self.assertTrue(converter.closed)
         self.assertTrue(process.killed)
         self.assertTrue(process.waited)
+        self.assertTrue(process.stdout.closed)
 
     @patch("vibe_os.rust_audio.atexit.register")
     @patch("vibe_os.rust_audio.subprocess.Popen")
@@ -194,6 +195,7 @@ class RustAudioAdapterTests(unittest.TestCase):
 
         self.assertTrue(converter.closed)
         self.assertTrue(process.waited)
+        self.assertTrue(process.stdout.closed)
         with self.assertRaisesRegex(RuntimeError, "process is not running"):
             converter.convert(np.zeros(4410, dtype=np.float32))
 
