@@ -21,7 +21,7 @@ Run from the repository root using `scripts/validate_local.ps1`. OpenCode should
 - [ ] Exercise the Rust sidecar over stdin/stdout with multiple writes and uneven byte chunk boundaries (covered by the real executable smoke test)
 - [ ] Verify output sample count for 44.1 kHz to 16 kHz over short, 100 ms, and multi-second streams
 - [ ] Verify malformed trailing bytes produce a clear non-zero exit and stderr diagnostic (the byte-framing helper has unit coverage)
-- [ ] Verify invalid input-rate arguments fail cleanly
+- [ ] Verify explicit supported input rates (including 48 kHz) and invalid input-rate arguments behave correctly (48 kHz is included in the executable smoke test)
 - [ ] Verify the Python adapter handles sidecar startup failure, early process exit, partial reads/writes, close, and context-manager cleanup
 - [ ] Verify Rust opt-in falls back to SciPy if the binary is missing or fails; verify default remains SciPy
 - [ ] Check that no API keys or secrets appear in logs, benchmark JSONL, or committed files
