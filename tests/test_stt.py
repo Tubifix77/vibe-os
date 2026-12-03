@@ -542,18 +542,27 @@ class WakePhraseCarryOverTests(unittest.TestCase):
             def read(self, frames):
                 return np.full((frames, 1), "not-a-sample", dtype=object), False
 
-        for backend in ("scipy", "rust"):
-            with self.subTest(backend=backend), patch.dict(
-                stt.os.environ, {"VIBEOS_AUDIO_BACKEND": backend}, clear=True
-            ), patch.object(stt, "resample_poly") as scipy_resample, patch(
-                "vibe_os.rust_audio.create_resampler"
-            ) as rust_resampler:
-                with self.assertRaisesRegex(
-                    RuntimeError, "cannot be converted to float32"
-                ):
-                    stt._read_frame(FakeStream())
-                scipy_resample.assert_not_called()
-                rust_resampler.assert_not_called()
+        old_resampler = stt._rust_resampler
+        old_disabled = stt._rust_backend_disabled
+        try:
+            # Make the Rust case independent of test order and prior fallback state.
+            stt._rust_resampler = None
+            stt._rust_backend_disabled = False
+            for backend in ("scipy", "rust"):
+                with self.subTest(backend=backend), patch.dict(
+                    stt.os.environ, {"VIBEOS_AUDIO_BACKEND": backend}, clear=True
+                ), patch.object(stt, "resample_poly") as scipy_resample, patch(
+                    "vibe_os.rust_audio.create_resampler"
+                ) as rust_resampler:
+                    with self.assertRaisesRegex(
+                        RuntimeError, "cannot be converted to float32"
+                    ):
+                        stt._read_frame(FakeStream())
+                    scipy_resample.assert_not_called()
+                    rust_resampler.assert_not_called()
+        finally:
+            stt._rust_resampler = old_resampler
+            stt._rust_backend_disabled = old_disabled
 
     def test_audio_frame_rejects_short_or_multichannel_device_reads(self):
         expected_frames = int(stt.FRAME_SECONDS * stt.MIC_RATE)
