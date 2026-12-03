@@ -85,6 +85,8 @@ def _reset_metrics(wake_backend):
         "wake_model_load_seconds": None,
         "command_model_load_seconds": None,
         "command_capture_seconds": 0.0,
+        "command_endpoint_delay_seconds": None,
+        "command_capture_stop_reason": None,
         "command_audio_seconds": 0.0,
         "command_transcription_seconds": 0.0,
     }
@@ -393,6 +395,18 @@ def record_until_silence():
                 silent_frames += 1
                 if silent_frames >= silence_limit_frames:
                     break
+
+    if not started:
+        _last_metrics["command_endpoint_delay_seconds"] = None
+        _last_metrics["command_capture_stop_reason"] = "no_speech"
+    elif silent_frames >= silence_limit_frames:
+        _last_metrics["command_endpoint_delay_seconds"] = (
+            silent_frames * FRAME_SECONDS
+        )
+        _last_metrics["command_capture_stop_reason"] = "silence"
+    else:
+        _last_metrics["command_endpoint_delay_seconds"] = None
+        _last_metrics["command_capture_stop_reason"] = "max_duration"
 
     if not chunks:
         return np.zeros(0, dtype=np.float32)
