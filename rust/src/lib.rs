@@ -197,7 +197,14 @@ pub fn measure_level(samples: &[f32], threshold: f32) -> AudioLevel {
         sum_squares += (value as f64) * (value as f64);
     }
     let rms = (sum_squares / samples.len() as f64).sqrt() as f32;
-    AudioLevel { peak, rms, is_speech: peak >= threshold }
+    // Invalid thresholds must never turn silence into speech (negative
+    // thresholds) or silently produce an unpredictable comparison (NaN).
+    let valid_threshold = threshold.is_finite() && threshold >= 0.0;
+    AudioLevel {
+        peak,
+        rms,
+        is_speech: valid_threshold && peak >= threshold,
+    }
 }
 
 /// Fixed-size frame splitter. It never loses samples between arbitrary pushes.
@@ -503,6 +510,15 @@ mod tests {
         output.extend(resampler.finish());
         let measured = measure_level(&output[100..output.len() - 100], 0.02);
         assert!(measured.rms < 0.03, "unexpected alias energy: {}", measured.rms);
+    }
+
+    #[test]
+    fn invalid_level_thresholds_never_report_speech() {
+        let samples = [0.0_f32, 0.0, 0.0];
+        assert!(!measure_level(&samples, f32::NAN).is_speech);
+        assert!(!measure_level(&samples, f32::INFINITY).is_speech);
+        assert!(!measure_level(&samples, -0.01).is_speech);
+        assert!(measure_level(&samples, 0.0).is_speech);
     }
 
     #[test]
