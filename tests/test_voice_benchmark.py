@@ -18,6 +18,37 @@ class VoiceBenchmarkTests(unittest.TestCase):
                 with self.assertRaises(argparse.ArgumentTypeError):
                     voice_benchmark.positive_int(value)
 
+    def test_summary_reports_mean_median_minimum_and_maximum(self):
+        results = [
+            {
+                "interaction_elapsed_seconds": 2.0,
+                "wake_wait_seconds": 1.0,
+            },
+            {
+                "interaction_elapsed_seconds": 4.0,
+                "wake_wait_seconds": 3.0,
+            },
+            {
+                "interaction_elapsed_seconds": 6.0,
+                "wake_wait_seconds": 5.0,
+            },
+        ]
+
+        summary = voice_benchmark.summarize_interactions(results)
+
+        self.assertEqual(summary["completed_samples"], 3)
+        self.assertEqual(
+            summary["metrics"]["interaction_elapsed_seconds"],
+            {"mean": 4.0, "median": 4.0, "min": 2.0, "max": 6.0},
+        )
+        self.assertEqual(summary["metrics"]["wake_wait_seconds"]["median"], 3.0)
+
+    def test_summary_handles_no_results(self):
+        self.assertEqual(
+            voice_benchmark.summarize_interactions([]),
+            {"type": "summary", "completed_samples": 0, "metrics": {}},
+        )
+
     def test_interaction_records_total_elapsed_voice_input_time(self):
         with patch.object(voice_benchmark, "wait_for_wake"), patch.object(
             voice_benchmark, "listen_command", return_value="open browser"
