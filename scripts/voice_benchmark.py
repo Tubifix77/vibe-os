@@ -190,6 +190,15 @@ def _summarize_metrics(results, keys):
     return metrics
 
 
+def _count_stop_reasons(results, key):
+    counts = {}
+    for result in results:
+        reason = result.get(key)
+        if reason is not None:
+            counts[reason] = counts.get(reason, 0) + 1
+    return dict(sorted(counts.items()))
+
+
 def summarize_interactions(results):
     """Summarize timings overall and separately for each actual backend combination."""
     keys = (
@@ -217,6 +226,10 @@ def summarize_interactions(results):
         "completed_samples": len(results),
         "metrics": _summarize_metrics(results, keys),
         "by_backend": {},
+        "stop_reasons": {
+            "wake": _count_stop_reasons(results, "wake_capture_stop_reason"),
+            "command": _count_stop_reasons(results, "command_capture_stop_reason"),
+        },
     }
     groups = {}
     for result in results:
