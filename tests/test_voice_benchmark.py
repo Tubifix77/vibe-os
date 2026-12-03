@@ -1,0 +1,47 @@
+"""Tests for repeatable voice benchmark metadata and argument validation."""
+
+import unittest
+from unittest.mock import patch
+
+from scripts import voice_benchmark
+
+
+class VoiceBenchmarkTests(unittest.TestCase):
+    def test_positive_int_accepts_positive_counts(self):
+        self.assertEqual(voice_benchmark.positive_int("1"), 1)
+        self.assertEqual(voice_benchmark.positive_int("10"), 10)
+
+    def test_positive_int_rejects_zero_negative_and_non_integer(self):
+        for value in ("0", "-1", "ten"):
+            with self.subTest(value=value):
+                with self.assertRaises(Exception):
+                    voice_benchmark.positive_int(value)
+
+    def test_hardware_metadata_records_default_microphone_without_secrets(self):
+        device = {
+            "name": "Test Microphone",
+            "hostapi": 0,
+            "max_input_channels": 2,
+            "default_samplerate": 48_000.0,
+        }
+        with patch.object(voice_benchmark.stt.sd, "query_devices", return_value=device), patch.object(
+            voice_benchmark.stt.sd, "query_hostapis", return_value=[{"name": "Test Host"}]
+        ):
+            metadata = voice_benchmark.collect_hardware_metadata()
+
+        self.assertEqual(metadata["microphone"]["name"], "Test Microphone")
+        self.assertEqual(metadata["microphone"]["host_api"], "Test Host")
+        self.assertEqual(metadata["microphone"]["max_input_channels"], 2)
+        self.assertNotIn("PICOVOICE_ACCESS_KEY", metadata)
+
+    def test_hardware_metadata_survives_missing_audio_device(self):
+        with patch.object(
+            voice_benchmark.stt.sd, "query_devices", side_effect=RuntimeError("no device")
+        ):
+            metadata = voice_benchmark.collect_hardware_metadata()
+        self.assertIsNone(metadata["microphone"])
+        self.assertEqual(metadata["microphone_query_error"], "RuntimeError")
+
+
+if __name__ == "__main__":
+    unittest.main()
