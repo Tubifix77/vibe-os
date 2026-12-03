@@ -148,6 +148,9 @@ For final real-device validation, follow [PHYSICAL-TEST-PLAN.md](PHYSICAL-TEST-P
 
 ```powershell
 python scripts/voice_benchmark.py --count 10 --output logs/voice-benchmark.jsonl
+
+# Optional: omit recognized command text from console and JSONL output
+python scripts/voice_benchmark.py --count 10 --redact-commands --output logs/voice-benchmark-redacted.jsonl
 ```
 
 
