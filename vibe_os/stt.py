@@ -50,6 +50,7 @@ def _reset_metrics(wake_backend):
     _last_metrics = {
         "wake_backend": wake_backend,
         "audio_backend": "scipy",
+        "vad_backend": "amplitude",
         "resampling_seconds": 0.0,
         "wake_wait_seconds": 0.0,
         "wake_engine_cpu_seconds": 0.0,
@@ -138,6 +139,7 @@ def _get_vad():
     """Load optional WebRTC VAD when explicitly enabled in the environment."""
     global _vad, _vad_initialized
     if _vad_initialized:
+        _last_metrics["vad_backend"] = "webrtcvad" if _vad is not None else "amplitude"
         return _vad
     _vad_initialized = True
 
@@ -169,6 +171,7 @@ def _get_vad():
             flush=True,
         )
         return None
+    _last_metrics["vad_backend"] = "webrtcvad"
     print(f"WebRTC VAD enabled (aggressiveness {aggressiveness}).", flush=True)
     return _vad
 
