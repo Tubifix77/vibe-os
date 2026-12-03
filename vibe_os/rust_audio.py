@@ -108,6 +108,7 @@ class RustAudioResampler:
         if self.closed:
             return
         self.closed = True
+        atexit.unregister(self.close)
         if self.process.stdin:
             try:
                 self.process.stdin.close()
