@@ -32,23 +32,27 @@ class WakePhraseCarryOverTests(unittest.TestCase):
     def test_missing_wake_phrase_returns_empty(self):
         self.assertEqual(_command_after_wake("open the browser"), "")
 
-    def test_inline_command_does_not_wait_for_another_recording(self):
-        stt._pending_command_text = "open the browser"
-        with patch.object(stt, "_get_cmd_model") as get_model, patch.object(
+    def test_inline_command_uses_base_without_waiting_for_more_audio(self):
+        pending_audio = object()
+        model = object()
+        stt._pending_command_audio = pending_audio
+        with patch.object(stt, "_get_cmd_model", return_value=model), patch.object(
             stt, "record_until_silence"
-        ) as record:
+        ) as record, patch.object(stt, "transcribe", return_value="open the browser") as decode:
             self.assertEqual(stt.listen_command(), "open the browser")
-        get_model.assert_not_called()
         record.assert_not_called()
+        decode.assert_called_once_with(pending_audio, model)
+        self.assertIsNone(stt._pending_command_audio)
 
-    def test_empty_pending_text_records_a_separate_command(self):
-        stt._pending_command_text = ""
-        with patch.object(stt, "_get_cmd_model", return_value=object()), patch.object(
+    def test_wake_phrase_alone_records_a_separate_command(self):
+        model = object()
+        stt._pending_command_audio = None
+        with patch.object(stt, "_get_cmd_model", return_value=model), patch.object(
             stt, "record_until_silence", return_value="audio"
         ) as record, patch.object(stt, "transcribe", return_value="list files") as decode:
             self.assertEqual(stt.listen_command(), "list files")
         record.assert_called_once_with()
-        decode.assert_called_once()
+        decode.assert_called_once_with("audio", model)
 
 
 if __name__ == "__main__":
