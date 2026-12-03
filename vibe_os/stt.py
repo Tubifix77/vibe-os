@@ -252,6 +252,8 @@ def _read_frame(stream):
                 raise RuntimeError(
                     f"Rust resampler returned {converted.size} samples; expected {expected}"
                 )
+            if not np.all(np.isfinite(converted)) or np.any(np.abs(converted) > 1.0):
+                raise RuntimeError("Rust resampler returned invalid audio samples")
             _last_metrics["audio_backend"] = "rust"
             _last_metrics["resampling_seconds"] = (
                 _last_metrics.get("resampling_seconds", 0.0)
