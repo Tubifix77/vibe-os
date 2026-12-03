@@ -304,9 +304,10 @@ class WakePhraseCarryOverTests(unittest.TestCase):
                 self.calls += 1
                 raise RuntimeError("decoder failed")
 
-        old_vad, old_initialized, old_warning = (
+        old_vad, old_initialized, old_failed, old_warning = (
             stt._vad,
             stt._vad_initialized,
+            stt._vad_failed_instance,
             stt._vad_warning_emitted,
         )
         try:
@@ -325,11 +326,12 @@ class WakePhraseCarryOverTests(unittest.TestCase):
             self.assertEqual(stt.get_last_metrics()["vad_backend"], "amplitude")
             self.assertTrue(stt._vad_warning_emitted)
         finally:
-            stt._vad, stt._vad_initialized, stt._vad_warning_emitted = (
-                old_vad,
-                old_initialized,
-                old_warning,
-            )
+            (
+                stt._vad,
+                stt._vad_initialized,
+                stt._vad_failed_instance,
+                stt._vad_warning_emitted,
+            ) = (old_vad, old_initialized, old_failed, old_warning)
 
     def test_legacy_amplitude_threshold_remains_the_default(self):
         loud = np.full(1600, 0.03, dtype=np.float32)
