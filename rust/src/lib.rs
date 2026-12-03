@@ -432,6 +432,17 @@ mod tests {
     }
 
     #[test]
+    fn speech_segmenter_retains_only_the_latest_preroll_frames() {
+        let mut segmenter = SpeechSegmenter::new(1, 2, 1, 10, 0.02).unwrap();
+        assert!(segmenter.push_frame(&[0.001]).unwrap().is_none());
+        assert!(segmenter.push_frame(&[0.002]).unwrap().is_none());
+        assert!(segmenter.push_frame(&[0.003]).unwrap().is_none());
+        assert!(segmenter.push_frame(&[0.1]).unwrap().is_none());
+        let captured = segmenter.push_frame(&[0.0]).unwrap().unwrap();
+        assert_eq!(captured, vec![0.002, 0.003, 0.1, 0.0]);
+    }
+
+    #[test]
     fn speech_segmenter_captures_first_frame_when_preroll_is_disabled() {
         let mut segmenter = SpeechSegmenter::new(2, 0, 1, 3, 0.02).unwrap();
         let captured = segmenter.push_frame(&[0.1, 0.1]).unwrap();
