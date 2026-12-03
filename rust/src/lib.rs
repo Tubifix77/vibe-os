@@ -166,6 +166,109 @@ impl FrameBuffer {
     pub fn pending_samples(&self) -> usize { self.pending.len() }
 }
 
+/// Streaming command segmenter matching the Python capture defaults.
+///
+/// Frames are mono float32 at the caller's chosen rate. The caller supplies
+/// the frame size and timing limits in frames, so this primitive does not
+/// depend on wall-clock timers or a particular microphone API.
+pub struct SpeechSegmenter {
+    frame_size: usize,
+    pre_roll_limit: usize,
+    silence_limit: usize,
+    max_frames: usize,
+    threshold: f32,
+    pre_roll: VecDeque<Vec<f32>>,
+    captured: Vec<f32>,
+    started: bool,
+    silent_frames: usize,
+    frames_seen: usize,
+    done: bool,
+}
+
+impl SpeechSegmenter {
+    pub fn new(
+        frame_size: usize,
+        pre_roll_frames: usize,
+        silence_limit_frames: usize,
+        max_frames: usize,
+        threshold: f32,
+    ) -> Result<Self, &'static str> {
+        if frame_size == 0 { return Err("frame size must be greater than zero"); }
+        if silence_limit_frames == 0 { return Err("silence limit must be greater than zero"); }
+        if max_frames == 0 { return Err("maximum frame count must be greater than zero"); }
+        Ok(Self {
+            frame_size,
+            pre_roll_limit: pre_roll_frames,
+            silence_limit: silence_limit_frames,
+            max_frames,
+            threshold,
+            pre_roll: VecDeque::new(),
+            captured: Vec::new(),
+            started: false,
+            silent_frames: 0,
+            frames_seen: 0,
+            done: false,
+        })
+    }
+
+    /// Feed one exact-size frame. Returns the complete segment when finished.
+    pub fn push_frame(&mut self, frame: &[f32]) -> Result<Option<Vec<f32>>, &'static str> {
+        if frame.len() != self.frame_size {
+            return Err("frame length does not match configured frame size");
+        }
+        if self.done { return Ok(None); }
+        self.frames_seen += 1;
+        let speech = measure_level(frame, self.threshold).is_speech;
+
+        if !self.started {
+            if self.pre_roll_limit > 0 {
+                if self.pre_roll.len() == self.pre_roll_limit {
+                    self.pre_roll.pop_front();
+                }
+                self.pre_roll.push_back(frame.to_vec());
+            }
+            if speech {
+                self.started = true;
+                for buffered in self.pre_roll.drain(..) {
+                    self.captured.extend(buffered);
+                }
+            } else if self.frames_seen >= self.max_frames {
+                self.done = true;
+                return Ok(Some(Vec::new()));
+            }
+        } else {
+            self.captured.extend_from_slice(frame);
+            if speech {
+                self.silent_frames = 0;
+            } else {
+                self.silent_frames += 1;
+            }
+        }
+
+        if self.started
+            && (self.silent_frames >= self.silence_limit
+                || self.frames_seen >= self.max_frames)
+        {
+            self.done = true;
+            return Ok(Some(std::mem::take(&mut self.captured)));
+        }
+        Ok(None)
+    }
+
+    /// End capture explicitly, returning the captured audio (or an empty segment).
+    pub fn finish(&mut self) -> Option<Vec<f32>> {
+        if self.done { return None; }
+        self.done = true;
+        if self.started {
+            Some(std::mem::take(&mut self.captured))
+        } else {
+            Some(Vec::new())
+        }
+    }
+
+    pub fn frames_seen(&self) -> usize { self.frames_seen }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -270,5 +373,36 @@ mod tests {
         assert!(StreamingResampler::new(0, 16_000).is_err());
         assert!(StreamingResampler::new(44_100, 0).is_err());
         assert!(FrameBuffer::new(0).is_err());
+        assert!(SpeechSegmenter::new(0, 3, 15, 150, 0.02).is_err());
+        assert!(SpeechSegmenter::new(1600, 3, 0, 150, 0.02).is_err());
+    }
+
+    #[test]
+    fn speech_segmenter_keeps_preroll_and_trailing_silence() {
+        let mut segmenter = SpeechSegmenter::new(2, 2, 2, 10, 0.02).unwrap();
+        assert!(segmenter.push_frame(&[0.0, 0.0]).unwrap().is_none());
+        assert!(segmenter.push_frame(&[0.1, 0.1]).unwrap().is_none());
+        assert!(segmenter.push_frame(&[0.1, 0.1]).unwrap().is_none());
+        assert!(segmenter.push_frame(&[0.0, 0.0]).unwrap().is_none());
+        let captured = segmenter.push_frame(&[0.0, 0.0]).unwrap().unwrap();
+        assert_eq!(captured.len(), 10);
+        assert_eq!(captured[0..2], [0.0, 0.0]);
+        assert_eq!(captured[2..6], [0.1, 0.1, 0.1, 0.1]);
+        assert_eq!(captured[6..10], [0.0, 0.0, 0.0, 0.0]);
+        assert!(segmenter.finish().is_none());
+    }
+
+    #[test]
+    fn speech_segmenter_returns_empty_when_no_speech_arrives() {
+        let mut segmenter = SpeechSegmenter::new(2, 2, 2, 3, 0.02).unwrap();
+        assert!(segmenter.push_frame(&[0.0, 0.0]).unwrap().is_none());
+        assert!(segmenter.push_frame(&[0.0, 0.0]).unwrap().is_none());
+        assert_eq!(segmenter.push_frame(&[0.0, 0.0]).unwrap(), Some(Vec::new()));
+    }
+
+    #[test]
+    fn speech_segmenter_rejects_wrong_frame_lengths() {
+        let mut segmenter = SpeechSegmenter::new(2, 1, 2, 10, 0.02).unwrap();
+        assert!(segmenter.push_frame(&[0.0]).is_err());
     }
 }
