@@ -129,7 +129,7 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         wait.assert_called_once_with(engine)
         metrics = stt.get_last_metrics()
         self.assertEqual(metrics["wake_backend"], "porcupine")
-        self.assertGreaterEqual(metrics["wake_engine_init_seconds"], 0.0)
+        self.assertGreaterEqual(metrics["porcupine_init_seconds"], 0.0)
         self.assertGreaterEqual(metrics["wake_wait_seconds"], 0.0)
 
     def test_live_porcupine_failure_falls_back_to_whisper_tiny(self):
@@ -179,7 +179,7 @@ class WakePhraseCarryOverTests(unittest.TestCase):
             self.assertTrue(stt._wait_for_wake_porcupine(engine))
         self.assertEqual(engine.processed_lengths, [512] * 4)
         self.assertTrue(engine.deleted)
-        self.assertAlmostEqual(stt.get_last_metrics()["wake_engine_cpu_seconds"], 0.4)
+        self.assertAlmostEqual(stt.get_last_metrics()["porcupine_cpu_seconds"], 0.4)
         self.assertEqual(stt._pending_command_audio.size, 8 * 1600)
 
     def test_porcupine_is_disabled_without_an_access_key(self):
