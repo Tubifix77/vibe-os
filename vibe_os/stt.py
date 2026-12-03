@@ -49,6 +49,7 @@ def _reset_metrics(wake_backend):
         "wake_backend": wake_backend,
         "audio_backend": "scipy",
         "resampling_seconds": 0.0,
+        "wake_wait_seconds": 0.0,
         "wake_engine_cpu_seconds": 0.0,
         "wake_inference_seconds": 0.0,
         "command_capture_seconds": 0.0,
@@ -400,12 +401,17 @@ def wait_for_wake():
     Audio following the wake phrase is retained for Base command transcription.
     """
     global _pending_command_audio
+    wake_wait_started = time.perf_counter()
     _pending_command_audio = None
     porcupine = _get_porcupine()
     if porcupine is not None:
         _reset_metrics("porcupine")
         try:
-            return _wait_for_wake_porcupine(porcupine)
+            detected = _wait_for_wake_porcupine(porcupine)
+            _last_metrics["wake_wait_seconds"] = (
+                time.perf_counter() - wake_wait_started
+            )
+            return detected
         except Exception as exc:
             print(
                 f"Porcupine runtime failed ({exc}); falling back to Whisper Tiny.",
@@ -463,6 +469,9 @@ def wait_for_wake():
                         np.float32, copy=False
                     )
                     print("Wake word detected.", flush=True)
+                    _last_metrics["wake_wait_seconds"] = (
+                        time.perf_counter() - wake_wait_started
+                    )
                     return True
                 continue
 
