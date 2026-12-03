@@ -129,10 +129,13 @@ class RustAudioAdapterTests(unittest.TestCase):
                     RustAudioResampler(sample_rate)
         popen.assert_not_called()
 
+    @patch("vibe_os.rust_audio.atexit.unregister")
     @patch("vibe_os.rust_audio.atexit.register")
     @patch("vibe_os.rust_audio.subprocess.Popen")
     @patch("vibe_os.rust_audio.Path.is_file", return_value=True)
-    def test_context_manager_closes_the_sidecar(self, _is_file, popen, _register):
+    def test_context_manager_closes_the_sidecar(
+        self, _is_file, popen, _register, unregister
+    ):
         process = FakeProcess(b"")
         popen.return_value = process
         with RustAudioResampler(44_100) as converter:
@@ -140,6 +143,7 @@ class RustAudioAdapterTests(unittest.TestCase):
         self.assertTrue(converter.closed)
         self.assertTrue(process.waited)
         self.assertTrue(process.stdout.closed)
+        unregister.assert_called_once_with(converter.close)
         with self.assertRaises(RuntimeError):
             converter.__enter__()
 
