@@ -100,15 +100,15 @@ def record_until_silence():
     pre_roll = deque(maxlen=PRE_ROLL_FRAMES)
     chunks = []
     started = False
-    silent_seconds = 0.0
-    elapsed = 0.0
+    silent_frames = 0
+    max_frames = int(round(MAX_LISTEN / FRAME_SECONDS))
+    silence_limit_frames = int(round(SILENCE_DURATION / FRAME_SECONDS))
 
     with sd.InputStream(
         samplerate=MIC_RATE, channels=1, dtype="float32"
     ) as stream:
-        while elapsed < MAX_LISTEN:
+        for _ in range(max_frames):
             frame = _read_frame(stream)
-            elapsed += FRAME_SECONDS
             loud = _peak(frame) >= SILENCE_THRESHOLD
 
             if not started:
@@ -121,10 +121,10 @@ def record_until_silence():
 
             chunks.append(frame)
             if loud:
-                silent_seconds = 0.0
+                silent_frames = 0
             else:
-                silent_seconds += FRAME_SECONDS
-                if silent_seconds >= SILENCE_DURATION:
+                silent_frames += 1
+                if silent_frames >= silence_limit_frames:
                     break
 
     if not chunks:
@@ -151,9 +151,12 @@ def wait_for_wake():
     pre_roll = deque(maxlen=PRE_ROLL_FRAMES)
     candidate = []
     speech_active = False
-    silence_seconds = 0.0
-    candidate_seconds = 0.0
+    silence_frames = 0
+    candidate_frames = 0
     wake_detected = False
+    wake_silence_limit = int(round(WAKE_SILENCE / FRAME_SECONDS))
+    wake_candidate_limit = int(round(max(6.0, WAKE_CHUNK * 3) / FRAME_SECONDS))
+    max_utterance_frames = int(round(MAX_LISTEN / FRAME_SECONDS))
 
     print("Listening for wake word: Computer", flush=True)
     with sd.InputStream(
@@ -170,24 +173,24 @@ def wait_for_wake():
                 speech_active = True
                 candidate.extend(pre_roll)
                 pre_roll.clear()
-                candidate_seconds = len(candidate) * FRAME_SECONDS
-                silence_seconds = 0.0
+                candidate_frames = len(candidate)
+                silence_frames = 0
                 continue
 
             candidate.append(frame)
-            candidate_seconds += FRAME_SECONDS
+            candidate_frames += 1
             if loud:
-                silence_seconds = 0.0
+                silence_frames = 0
             else:
-                silence_seconds += FRAME_SECONDS
+                silence_frames += 1
 
             # Once Tiny has found the wake phrase, keep capturing the same
             # utterance until its end. This prevents a long inline command
             # from being truncated at the wake-candidate evaluation window.
             if wake_detected:
                 if (
-                    silence_seconds >= WAKE_SILENCE
-                    or candidate_seconds >= MAX_LISTEN
+                    silence_frames >= wake_silence_limit
+                    or candidate_frames >= max_utterance_frames
                 ):
                     _pending_command_audio = np.concatenate(candidate).astype(
                         np.float32, copy=False
@@ -198,8 +201,8 @@ def wait_for_wake():
 
             # Run Whisper once per spoken phrase, not once per silent 2s window.
             if (
-                silence_seconds >= WAKE_SILENCE
-                or candidate_seconds >= max(6.0, WAKE_CHUNK * 3)
+                silence_frames >= wake_silence_limit
+                or candidate_frames >= wake_candidate_limit
             ):
                 audio = np.concatenate(candidate).astype(np.float32, copy=False)
                 heard = transcribe(audio, model)
@@ -208,8 +211,8 @@ def wait_for_wake():
                     # If the phrase has already ended, hand off immediately.
                     # Otherwise the loop above keeps collecting the full utterance.
                     if (
-                        silence_seconds >= WAKE_SILENCE
-                        or candidate_seconds >= MAX_LISTEN
+                        silence_frames >= wake_silence_limit
+                        or candidate_frames >= max_utterance_frames
                     ):
                         _pending_command_audio = audio.copy()
                         print("Wake word detected.", flush=True)
@@ -218,8 +221,8 @@ def wait_for_wake():
                     candidate = []
                     pre_roll.clear()
                     speech_active = False
-                    silence_seconds = 0.0
-                    candidate_seconds = 0.0
+                    silence_frames = 0
+                    candidate_frames = 0
 
 
 def listen_command():
