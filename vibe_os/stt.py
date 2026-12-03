@@ -187,9 +187,10 @@ def wait_for_wake():
                 if WAKE_WORD in heard.lower():
                     # Retain the captured audio when a command followed the
                     # wake phrase, so the more accurate Base model can decode it.
-                    _pending_command_audio = (
-                        audio.copy() if _command_after_wake(heard) else None
-                    )
+                    # Keep the whole utterance even if Tiny only recognized
+                    # the wake phrase. Base gets a second chance to recover
+                    # command words that Tiny may have missed.
+                    _pending_command_audio = audio.copy()
                     print("Wake word detected.", flush=True)
                     return True
                 candidate = []
@@ -207,10 +208,14 @@ def listen_command():
 
     model = _get_cmd_model()
     if pending_audio is not None:
-        # The wake listener already captured the full "Computer, ..." utterance.
-        # Re-decode it with Base rather than waiting for another utterance or
-        # using Tiny's lower-accuracy wake transcript as the final command.
-        return transcribe(pending_audio, model)
+        # Re-decode the full wake utterance with Base. Tiny is only the wake
+        # gate and may miss command words after correctly hearing "Computer".
+        inline_transcript = transcribe(pending_audio, model)
+        inline_command = _command_after_wake(inline_transcript)
+        if inline_command:
+            return inline_command
 
+    # The user said only the wake phrase, or Base could not recover an inline
+    # command. Start a fresh capture for the follow-up command.
     audio = record_until_silence()
     return transcribe(audio, model)
