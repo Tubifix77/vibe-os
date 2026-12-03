@@ -46,15 +46,31 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         decode.assert_called_once_with(pending_audio, model)
         self.assertIsNone(stt._pending_command_audio)
 
-    def test_wake_phrase_alone_records_a_separate_command(self):
+    def test_wake_phrase_only_then_records_a_separate_command(self):
         model = object()
-        stt._pending_command_audio = None
+        stt._pending_command_audio = "wake-audio"
         with patch.object(stt, "_get_cmd_model", return_value=model), patch.object(
-            stt, "record_until_silence", return_value="audio"
-        ) as record, patch.object(stt, "transcribe", return_value="list files") as decode:
+            stt, "record_until_silence", return_value="command-audio"
+        ) as record, patch.object(
+            stt, "transcribe", side_effect=["Computer.", "list files"]
+        ) as decode:
             self.assertEqual(stt.listen_command(), "list files")
         record.assert_called_once_with()
-        decode.assert_called_once_with("audio", model)
+        self.assertEqual(
+            decode.call_args_list,
+            [unittest.mock.call("wake-audio", model), unittest.mock.call("command-audio", model)],
+        )
+
+    def test_base_model_strips_wake_phrase_from_inline_command(self):
+        model = object()
+        stt._pending_command_audio = "wake-and-command-audio"
+        with patch.object(stt, "_get_cmd_model", return_value=model), patch.object(
+            stt, "record_until_silence"
+        ) as record, patch.object(
+            stt, "transcribe", return_value="Computer, open the browser"
+        ):
+            self.assertEqual(stt.listen_command(), "open the browser")
+        record.assert_not_called()
 
     def test_audio_frame_resamples_from_44100_to_16000(self):
         class FakeStream:
