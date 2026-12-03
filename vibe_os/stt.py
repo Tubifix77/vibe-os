@@ -23,7 +23,7 @@ MIC_RATE = 44100
 WAKE_WORD = "computer"
 SILENCE_THRESHOLD = 0.02
 SILENCE_DURATION = 1.5  # seconds; preserve the existing command end-of-speech setting
-WAKE_CHUNK = 2  # retained as the maximum wake candidate window (seconds)
+WAKE_CHUNK = 2  # legacy base window; speech-gated candidates are capped at max(6s, 3x this value)
 MAX_LISTEN = 15  # max seconds for command
 
 # Audio is read in short frames from a persistent InputStream.
