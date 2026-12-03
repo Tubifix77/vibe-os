@@ -8,6 +8,7 @@ First incremental voice-pipeline refactor:
 - Use polyphase resampling, which is more efficient for this fixed rate ratio.
 """
 
+import math
 import os
 import re
 import time
@@ -83,6 +84,8 @@ def _get_porcupine():
     try:
         try:
             sensitivity = float(os.environ.get("PICOVOICE_SENSITIVITY", "0.5"))
+            if not math.isfinite(sensitivity):
+                raise ValueError("Porcupine sensitivity must be finite")
             sensitivity = max(0.0, min(1.0, sensitivity))
         except ValueError:
             sensitivity = 0.5
