@@ -1,5 +1,6 @@
 """Tests for repeatable voice benchmark metadata and argument validation."""
 
+import argparse
 import unittest
 from unittest.mock import patch
 
@@ -14,7 +15,7 @@ class VoiceBenchmarkTests(unittest.TestCase):
     def test_positive_int_rejects_zero_negative_and_non_integer(self):
         for value in ("0", "-1", "ten"):
             with self.subTest(value=value):
-                with self.assertRaises(Exception):
+                with self.assertRaises(argparse.ArgumentTypeError):
                     voice_benchmark.positive_int(value)
 
     def test_hardware_metadata_records_default_microphone_without_secrets(self):
