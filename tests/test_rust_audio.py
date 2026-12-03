@@ -93,6 +93,43 @@ class RustAudioAdapterTests(unittest.TestCase):
     @patch("vibe_os.rust_audio.atexit.register")
     @patch("vibe_os.rust_audio.subprocess.Popen")
     @patch("vibe_os.rust_audio.Path.is_file", return_value=True)
+    def test_sanitizes_input_without_mutating_callers_array(
+        self, _is_file, popen, _register
+    ):
+        process = FakeProcess(np.zeros(2, dtype="<f4").tobytes())
+        popen.return_value = process
+        converter = RustAudioResampler(44_100)
+        source = np.array([np.nan, np.inf, -np.inf, 2.0, -2.0], dtype=np.float32)
+        original = source.copy()
+
+        result = converter.convert(source)
+
+        self.assertEqual(result.size, 2)
+        written = np.frombuffer(process.stdin.getvalue(), dtype="<f4")
+        np.testing.assert_array_equal(written, [0.0, 1.0, -1.0, 1.0, -1.0])
+        np.testing.assert_equal(source, original)
+        converter.close()
+
+    @patch("vibe_os.rust_audio.atexit.register")
+    @patch("vibe_os.rust_audio.subprocess.Popen")
+    @patch("vibe_os.rust_audio.Path.is_file", return_value=True)
+    def test_invalid_sidecar_output_closes_process_and_is_rejected(
+        self, _is_file, popen, _register
+    ):
+        process = FakeProcess(np.full(1600, np.nan, dtype="<f4").tobytes())
+        popen.return_value = process
+        converter = RustAudioResampler(44_100)
+
+        with self.assertRaisesRegex(RuntimeError, "returned invalid audio"):
+            converter.convert(np.zeros(4410, dtype=np.float32))
+
+        self.assertTrue(converter.closed)
+        self.assertTrue(process.waited)
+        self.assertTrue(process.stdout.closed)
+
+    @patch("vibe_os.rust_audio.atexit.register")
+    @patch("vibe_os.rust_audio.subprocess.Popen")
+    @patch("vibe_os.rust_audio.Path.is_file", return_value=True)
     def test_arbitrary_input_chunks_keep_the_cumulative_sample_count(
         self, _is_file, popen, _register
     ):
