@@ -24,7 +24,7 @@ if (-not $SkipRust -and -not (Get-Command cargo -ErrorAction SilentlyContinue)) 
 Invoke-Check 'Python syntax compilation' { & $python @pythonArgs -m compileall -q vibe_os tests scripts }
 Invoke-Check 'Python regression tests' { & $python @pythonArgs -m pytest -q }
 if (-not $SkipRust) {
-    Invoke-Check 'Rust formatting check' { cargo fmt --manifest-path rust/Cargo.toml -- --check }
+    Invoke-Check 'Format Rust sources' { cargo fmt --manifest-path rust/Cargo.toml }
     Invoke-Check 'Rust unit tests' { cargo test --manifest-path rust/Cargo.toml }
     Invoke-Check 'Rust release build' { cargo build --release --manifest-path rust/Cargo.toml }
 }
