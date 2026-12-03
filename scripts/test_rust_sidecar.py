@@ -148,6 +148,18 @@ def run_python_adapter_smoke():
     finally:
         converter.close()
 
+    converter_48k = RustAudioResampler(48_000)
+    try:
+        output_48k = converter_48k.convert(np.zeros(4_800, dtype=np.float32))
+        if output_48k.size != 1_600:
+            raise RuntimeError(
+                f"Python adapter returned {output_48k.size} samples for 48 kHz input"
+            )
+        if not np.all(np.isfinite(output_48k)):
+            raise RuntimeError("Python adapter returned non-finite 48 kHz output")
+    finally:
+        converter_48k.close()
+
 
 def run_invalid_input_checks():
     malformed = subprocess.run(
