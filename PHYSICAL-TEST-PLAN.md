@@ -167,7 +167,7 @@ Repeat the most important checks on the older laptop. Do not assume the newer ta
 
 Keep the generated JSONL files and note any incorrect transcripts or missed/false detections. The useful comparison is:
 
-| Configuration | Wake reliability | Wake CPU time | Python CPU / interaction | Rust CPU / interaction | End RSS (Python / Rust) | Command capture | STT time | Transcript quality |
+| Configuration | Wake reliability | Wake CPU time | Python CPU / interaction | Rust CPU / interaction | End RSS (Python / Rust, MiB) | Command capture | STT time | Transcript quality |
 |---|---|---:|---:|---:|---:|---:|---:|---|
 | Whisper Tiny + amplitude gate | | | | | | | | |
 | Porcupine + amplitude gate | | | | | | | | |
