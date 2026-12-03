@@ -81,7 +81,38 @@ python scripts/voice_benchmark.py --count 10 --output logs/voice-benchmark-vad.j
 
 Check whether the first syllable is retained, whether background noise causes false speech starts, and whether it stops too early or waits too long after the end of a command. Compare with the amplitude-threshold baseline.
 
-## 5. Full application regression
+## 5. Optional Rust audio backend comparison
+
+Build the sidecar from the repository root:
+
+```powershell
+cargo test --manifest-path rust/Cargo.toml
+cargo build --release --manifest-path rust/Cargo.toml
+```
+
+Then, from the application directory, enable the Rust backend for this PowerShell session:
+
+```powershell
+$env:VIBEOS_AUDIO_BACKEND = "rust"
+python main.py --voice
+```
+
+For a separate voice-only benchmark, run the script from the repository root with the same environment variable set:
+
+```powershell
+$env:VIBEOS_AUDIO_BACKEND = "rust"
+python scripts/voice_benchmark.py --count 10 --output logs/voice-benchmark-rust.jsonl
+```
+
+Compare against the default SciPy run. Check for any fallback warning, missing or duplicated samples, first-word clipping, audible timing changes, CPU use, and transcript differences. Unset the variable to return to the default backend:
+
+```powershell
+Remove-Item Env:VIBEOS_AUDIO_BACKEND
+```
+
+The Rust backend is optional and experimental; do not make it the default based on a single benchmark.
+
+## 6. Full application regression
 
 After voice-only checks, run the real application from the application directory:
 
@@ -102,7 +133,7 @@ Confirm:
 - Reset still recreates the sandbox
 - No API keys or microphone audio are written to the repository
 
-## 6. Resource and reliability checks
+## 7. Resource and reliability checks
 
 On each target machine, record:
 
@@ -119,7 +150,7 @@ On each target machine, record:
 
 Repeat the most important checks on the older laptop. Do not assume the newer target hardware represents the older laptop's performance.
 
-## 7. Results to bring back
+## 8. Results to bring back
 
 Keep the generated JSONL files and note any incorrect transcripts or missed/false detections. The useful comparison is:
 
@@ -127,6 +158,7 @@ Keep the generated JSONL files and note any incorrect transcripts or missed/fals
 |---|---|---:|---:|---:|---|
 | Whisper Tiny + amplitude gate | | | | | |
 | Porcupine + amplitude gate | | | | | |
-| Porcupine + WebRTC VAD | | | | | |
+| Porcupine + WebRTC VAD | | | | | 
+| Porcupine + WebRTC VAD + Rust resampler | | | | | |
 
 Do not change the LLM, Docker, parser, Piper, or existing application defaults while collecting these results. This keeps the comparison focused on voice input.
