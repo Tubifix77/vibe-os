@@ -8,6 +8,7 @@ First incremental voice-pipeline refactor:
 - Use polyphase resampling, which is more efficient for this fixed rate ratio.
 """
 
+import re
 from collections import deque
 
 import numpy as np
@@ -30,6 +31,7 @@ PRE_ROLL_FRAMES = 3
 
 _wake_model = None
 _cmd_model = None
+_pending_command_text = ""
 
 
 def _get_wake_model():
@@ -63,6 +65,14 @@ def _read_frame(stream):
 
 def _peak(audio):
     return float(np.max(np.abs(audio))) if audio.size else 0.0
+
+
+def _command_after_wake(transcript):
+    """Return any words spoken after the wake phrase in the same utterance."""
+    match = re.search(r"\bcomputer\b", transcript or "", flags=re.IGNORECASE)
+    if not match:
+        return ""
+    return transcript[match.end():].lstrip(" ,.!?:;-").strip()
 
 
 def record_chunk(duration):
@@ -125,7 +135,12 @@ def transcribe(audio, model):
 
 
 def wait_for_wake():
-    """Wait for the existing 'Computer' wake phrase, transcribing speech only."""
+    """Wait for the existing 'Computer' wake phrase, transcribing speech only.
+
+    If the user says "Computer, do something" without pausing, retain the
+    recognized words after the wake phrase for listen_command().
+    """
+    global _pending_command_text
     model = _get_wake_model()
     pre_roll = deque(maxlen=PRE_ROLL_FRAMES)
     candidate = []
@@ -162,8 +177,9 @@ def wait_for_wake():
             # Run Whisper once per spoken phrase, not once per silent 2s window.
             if silence_seconds >= WAKE_SILENCE or candidate_seconds >= max(6.0, WAKE_CHUNK * 3):
                 audio = np.concatenate(candidate).astype(np.float32, copy=False)
-                heard = transcribe(audio, model).lower()
-                if WAKE_WORD in heard:
+                heard = transcribe(audio, model)
+                if WAKE_WORD in heard.lower():
+                    _pending_command_text = _command_after_wake(heard)
                     print("Wake word detected.", flush=True)
                     return True
                 candidate = []
@@ -175,9 +191,13 @@ def wait_for_wake():
 
 def listen_command():
     """Record and transcribe a command after the wake phrase."""
+    global _pending_command_text
     model = _get_cmd_model()
     audio = record_until_silence()
-    return transcribe(audio, model)
+    spoken_command = transcribe(audio, model)
+    pending = _pending_command_text
+    _pending_command_text = ""
+    return " ".join(part for part in (pending, spoken_command) if part).strip()
 
 
 if __name__ == "__main__":
