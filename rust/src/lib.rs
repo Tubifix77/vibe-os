@@ -474,8 +474,11 @@ mod tests {
         let level = measure_level(&[f32::NAN, f32::INFINITY, f32::NEG_INFINITY], 0.02);
         assert_eq!(level, AudioLevel { peak: 0.0, rms: 0.0, is_speech: false });
 
+        let clipped = measure_level(&[2.0, -2.0], 0.5);
+        assert_eq!(clipped, AudioLevel { peak: 1.0, rms: 1.0, is_speech: true });
+
         let mut resampler = StreamingResampler::new(16_000, 16_000).unwrap();
-        let output = resampler.push(&[f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 0.25]);
+        let output = resampler.push(&[f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 2.0, -2.0, 0.25]);
         assert!(output.iter().all(|sample| sample.is_finite()));
         assert!(output.iter().all(|sample| sample.abs() <= 1.0));
     }
