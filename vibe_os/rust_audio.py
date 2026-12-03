@@ -62,8 +62,12 @@ class RustAudioResampler:
             self._write_all(source.tobytes())
             self.process.stdin.flush()
             payload = self._read_exact(expected * 4)
-        except (BrokenPipeError, OSError) as exc:
-            raise RuntimeError(f"Rust audio process pipe failed: {exc}") from exc
+        except (BrokenPipeError, OSError, RuntimeError, ValueError) as exc:
+            # A partial write/read failure makes the byte-stream protocol
+            # unusable: never leave a desynchronised sidecar around for the
+            # next microphone frame. Close it now so callers can fall back.
+            self.close()
+            raise RuntimeError(f"Rust audio process pipe/protocol failed: {exc}") from exc
         self._total_input_samples = next_input_total
         self._total_output_samples = target_output_total
         return np.frombuffer(payload, dtype="<f4").astype(np.float32, copy=True)
@@ -103,7 +107,7 @@ class RustAudioResampler:
         if self.process.stdin:
             try:
                 self.process.stdin.close()
-            except OSError:
+            except (OSError, ValueError):
                 pass
         try:
             self.process.wait(timeout=2)
