@@ -220,7 +220,7 @@ impl FrameBuffer {
     }
 
     pub fn push(&mut self, samples: &[f32]) -> Vec<Vec<f32>> {
-        self.pending.extend(samples.iter().copied());
+        self.pending.extend(samples.iter().copied().map(clean_sample));
         let mut frames = Vec::new();
         while self.pending.len() >= self.frame_size {
             frames.push(self.pending.drain(..self.frame_size).collect());
@@ -531,6 +531,14 @@ mod tests {
             vec![vec![1.0, 2.0, 3.0, 4.0], vec![5.0, 6.0, 7.0, 8.0]]
         );
         assert_eq!(buffer.pending_samples(), 0);
+    }
+
+    #[test]
+    fn frame_buffer_sanitizes_non_finite_and_out_of_range_samples() {
+        let mut buffer = FrameBuffer::new(5).unwrap();
+        let frames = buffer.push(&[f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 2.0, -2.0]);
+        assert_eq!(frames.len(), 1);
+        assert_eq!(frames[0], vec![0.0, 1.0, -1.0, 1.0, -1.0]);
     }
 
     #[test]
