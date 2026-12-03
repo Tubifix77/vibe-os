@@ -13,7 +13,7 @@ The key design insight: instead of forcing the LLM into a rigid tool-call format
 - **Two modes:** `python main.py` (text) or `python main.py --voice` (TNG experience with wake word)
 - **Natural format parser:** LLM writes bash blocks naturally, parser reads them — no rigid tool-call schemas
 - **Sandboxed execution:** Commands run in a disposable Docker container (Debian). Kill and respawn any time.
-- **Voice I/O:** Piper TTS (lessac voice) for output, faster-whisper for input. Microphone capture uses short frames and speech gating so the wake-word model is not repeatedly run on silence; Tiny handles wake phrase candidates and Base handles commands.
+- **Voice I/O:** Piper TTS (lessac voice) for output, faster-whisper for input. Microphone capture uses short frames and speech gating so the wake-word model is not repeatedly run on silence; Tiny handles wake phrase candidates and Base handles commands, including commands spoken immediately after "Computer".
 - **Base64 command encoding:** Permanent fix for shell quoting issues
 - **Stateless by design:** Fresh each session. State lives in the container, not the agent.
 
