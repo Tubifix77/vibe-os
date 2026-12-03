@@ -51,6 +51,32 @@ class VoiceBenchmarkTests(unittest.TestCase):
             voice_benchmark.sidecar_cpu_delta((123, None), (123, 4.0))
         )
 
+    def test_process_memory_snapshot_reports_python_and_rust_rss(self):
+        class FakeProcess:
+            def __init__(self, pid):
+                self.pid = pid
+
+            def memory_info(self):
+                return type("Memory", (), {"rss": self.pid * 1024 * 1024})()
+
+        fake_psutil = type(
+            "FakePsutil",
+            (),
+            {"Process": staticmethod(lambda pid: FakeProcess(pid))},
+        )()
+        old_psutil = voice_benchmark.psutil
+        old_resampler = voice_benchmark.stt._rust_resampler
+        try:
+            voice_benchmark.psutil = fake_psutil
+            voice_benchmark.stt._rust_resampler = type(
+                "FakeResampler", (), {"process": type("Child", (), {"pid": 7})()}
+            )()
+            with patch.object(voice_benchmark.os, "getpid", return_value=3):
+                self.assertEqual(voice_benchmark.process_memory_snapshot(), (3.0, 7.0))
+        finally:
+            voice_benchmark.psutil = old_psutil
+            voice_benchmark.stt._rust_resampler = old_resampler
+
     def test_sidecar_cpu_snapshot_reads_child_process_cpu(self):
         fake_process = type(
             "FakeProcess", (), {"cpu_times": lambda self: type(
