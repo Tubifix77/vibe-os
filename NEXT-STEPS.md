@@ -210,12 +210,15 @@ Decide whether the long-term target is the old laptop or a newer machine. This d
 - Added unit regression tests for wake-phrase parsing, inline-audio hand-off, long utterance retention, Porcupine frame buffering and fallback, WebRTC VAD frame format, 44.1 kHz-to-16 kHz frame sizing, and command-capture pre-roll/silence boundaries in `tests/test_stt.py`.
 - Added parser regression tests in `tests/test_parser.py` and configuration-default tests in `tests/test_config.py`.
 - Added runtime and development dependency manifests, a lightweight test dependency manifest, and a GitHub Actions workflow for automated unit tests.
+- Added per-stage timing metrics for wake-engine processing, Whisper wake inference, command capture, captured audio duration, and command transcription.
+- Added `scripts/voice_benchmark.py` to collect repeatable JSONL measurements without starting Ollama, Docker, the agent, or Piper.
+- Added `PHYSICAL-TEST-PLAN.md` with baseline, Porcupine, WebRTC VAD, and full-application validation steps.
 - Added a one-time console warning if the audio input stream reports an overflow, so dropped microphone frames are visible during final hardware testing.
 - Added `vibe_os/__init__.py` and corrected the README launch instructions to run the entry point from the application directory.
 
 ### Validation still required
 
-These changes have been committed but have not been run against the user's actual microphone, drivers, or target hardware. Run the unit tests locally or review the GitHub Actions result, then test both text mode and voice mode on the target machine. Specifically check same-utterance wake-and-command, wake phrase alone followed by a separate command, first-word clipping, background noise, and microphone overflow.
+These changes have been committed but have not been run against the user's actual microphone, drivers, or target hardware. Run the unit tests locally or review the GitHub Actions result, then use `PHYSICAL-TEST-PLAN.md` and `scripts/voice_benchmark.py` to test both voice input and the complete application on the target machine. Specifically check same-utterance wake-and-command, wake phrase alone followed by a separate command, first-word clipping, background noise, and microphone overflow.
 
 ### Next engineering step
 
