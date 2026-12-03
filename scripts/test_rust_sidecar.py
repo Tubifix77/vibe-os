@@ -111,6 +111,8 @@ def run_valid_stream(duration_seconds, input_rate=44_100, corrupt_samples=False)
     values = struct.unpack(f"<{len(output) // 4}f", output)
     if not all(math.isfinite(value) for value in values):
         raise RuntimeError("sidecar emitted a non-finite output sample")
+    if any(abs(value) > 1.0 for value in values):
+        raise RuntimeError("sidecar emitted an out-of-range output sample")
     if stderr:
         raise RuntimeError(f"unexpected sidecar stderr: {stderr.decode(errors='replace')}")
 
