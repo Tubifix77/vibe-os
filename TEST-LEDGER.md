@@ -7,7 +7,7 @@ This is the single checklist for validation still owed. Items are intentionally 
 Run from the repository root using `scripts/validate_local.ps1`. OpenCode should fix genuine failures, add regression coverage where needed, and rerun the complete script. Do not weaken or delete tests to obtain a pass.
 
 - [ ] Python syntax compilation (`compileall`)
-- [ ] Python regression suite (currently 89 tests: STT, Rust adapter, parser, configuration, benchmark)
+- [ ] Python regression suite (currently 90 tests: STT, Rust adapter, parser, configuration, benchmark)
 - [ ] Rust formatting (`cargo fmt`, as run by the local validation script)
 - [ ] Rust unit suite (currently 31 tests across the library and CLI: resampling across supported rates, precomputed phase-kernel sizing, full-cycle indexing, coefficient equivalence, fixed causal latency, duration, chunk invariance, bounded history, filtering and DC gain, frame buffering with final partial-frame draining and non-finite/out-of-range sample sanitization, level measurement, segmentation, non-finite sample handling, terminal stream finalization, bounded pre-roll retention, speech-threshold and invalid level-threshold validation, fragmented stdin framing, batched little-endian output encoding, and malformed trailing input)
 - [ ] Rust release build (`cargo build --release`)
@@ -22,7 +22,7 @@ Run from the repository root using `scripts/validate_local.ps1`. OpenCode should
 - [ ] Verify output sample count for 44.1 kHz to 16 kHz over short, 100 ms, and multi-second streams
 - [ ] Verify malformed trailing bytes produce a clear non-zero exit and stderr diagnostic (the byte-framing helper has unit coverage)
 - [ ] Verify explicit supported input rates (8 kHz, 44.1 kHz, 48 kHz, and 192 kHz) and invalid input-rate arguments behave correctly (supported-rate boundaries are included in the executable smoke test)
-- [ ] Verify the Python adapter handles sidecar startup failure, early process exit, partial reads/writes, invalid input sanitization, non-mono input shape rejection, corrupt output rejection, and invalid microphone sample-conversion rejection, unexpected EOF cleanup, close, and context-manager cleanup
+- [ ] Verify the Python adapter handles sidecar startup failure, early process exit, partial reads/writes, invalid input sanitization, non-mono input shape rejection, corrupt output rejection, and invalid microphone sample-conversion rejection and cached-filter equivalence, unexpected EOF cleanup, close, and context-manager cleanup
 - [ ] Exercise the Python adapter against the actual compiled sidecar with fragmented 44.1 kHz chunks, consecutive 100 ms frames, and 8 kHz, 48 kHz, and 192 kHz frames
 - [ ] Verify Rust opt-in falls back to SciPy if the binary is missing or fails; verify default remains SciPy
 - [ ] Check that no API keys or secrets appear in logs, benchmark JSONL, or committed files
