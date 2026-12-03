@@ -269,6 +269,25 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         self.assertTrue(stt._rust_backend_disabled)
         stt._rust_backend_disabled = False
 
+
+    def test_scipy_remains_the_default_audio_backend(self):
+        class FakeStream:
+            def read(self, frames):
+                return np.ones((frames, 1), dtype=np.float32), False
+
+        stt._reset_metrics("test")
+        with patch.dict(stt.os.environ, {}, clear=True), patch.object(
+            stt, "resample_poly", return_value=np.zeros(1600, dtype=np.float32)
+        ) as scipy_resample, patch(
+            "vibe_os.rust_audio.create_resampler"
+        ) as rust_create:
+            converted = stt._read_frame(FakeStream())
+
+        self.assertEqual(converted.size, 1600)
+        scipy_resample.assert_called_once()
+        rust_create.assert_not_called()
+        self.assertEqual(stt.get_last_metrics()["audio_backend"], "scipy")
+
     def test_audio_frame_resamples_from_44100_to_16000(self):
         class FakeStream:
             def read(self, frames):
