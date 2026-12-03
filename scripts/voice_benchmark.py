@@ -91,6 +91,8 @@ def summarize_interactions(results):
         "wake_wait_seconds",
         "wake_engine_cpu_seconds",
         "wake_inference_seconds",
+        "wake_model_load_seconds",
+        "command_model_load_seconds",
         "command_capture_seconds",
         "command_audio_seconds",
         "command_transcription_seconds",
