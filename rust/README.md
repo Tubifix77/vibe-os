@@ -9,6 +9,7 @@ alongside Python and is **not enabled by the application yet**.
 - Stateful mono f32 streaming resampling, including 44.1 kHz to 16 kHz.
 - Windowed-sinc low-pass filtering to suppress aliasing before downsampling.
 - Arbitrary input chunk sizes without losing samples at chunk boundaries.
+- Causal FIR filtering with a fixed 32-input-sample delay (about 0.73 ms at 44.1 kHz), avoiding a wait for future microphone frames.
 - Fixed-size frame buffering.
 - Peak/RMS measurement and the existing amplitude-threshold speech gate.
 - No Python, neural model, cloud, or third-party crate dependency.
