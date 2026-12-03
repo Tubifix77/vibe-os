@@ -93,7 +93,7 @@ class RustAudioAdapterTests(unittest.TestCase):
     @patch("vibe_os.rust_audio.atexit.register")
     @patch("vibe_os.rust_audio.subprocess.Popen")
     @patch("vibe_os.rust_audio.Path.is_file", return_value=True)
-    def test_rejects_multichannel_input_without_writing_to_sidecar(
+    def test_rejects_non_mono_shapes_without_writing_to_sidecar(
         self, _is_file, popen, _register
     ):
         process = FakeProcess(b"")
