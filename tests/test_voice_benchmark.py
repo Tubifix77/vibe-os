@@ -18,6 +18,43 @@ class VoiceBenchmarkTests(unittest.TestCase):
                 with self.assertRaises(argparse.ArgumentTypeError):
                     voice_benchmark.positive_int(value)
 
+    def test_sidecar_cpu_delta_handles_persistent_and_new_child_processes(self):
+        self.assertEqual(
+            voice_benchmark.sidecar_cpu_delta((123, 2.5), (123, 4.0)),
+            1.5,
+        )
+        self.assertEqual(
+            voice_benchmark.sidecar_cpu_delta((None, None), (456, 0.75)),
+            0.75,
+        )
+        self.assertIsNone(
+            voice_benchmark.sidecar_cpu_delta((123, 2.5), (None, None))
+        )
+
+    def test_sidecar_cpu_snapshot_reads_child_process_cpu(self):
+        fake_process = type(
+            "FakeProcess", (), {"cpu_times": lambda self: type(
+                "Times", (), {"user": 1.25, "system": 0.5}
+            )()}
+        )()
+        fake_psutil = type(
+            "FakePsutil", (), {"Process": staticmethod(lambda pid: fake_process)}
+        )()
+        old_psutil = voice_benchmark.psutil
+        old_resampler = voice_benchmark.stt._rust_resampler
+        try:
+            voice_benchmark.psutil = fake_psutil
+            voice_benchmark.stt._rust_resampler = type(
+                "FakeResampler", (), {"process": type("Child", (), {"pid": 42})()}
+            )()
+            self.assertEqual(
+                voice_benchmark.sidecar_cpu_snapshot(),
+                (42, 1.75),
+            )
+        finally:
+            voice_benchmark.psutil = old_psutil
+            voice_benchmark.stt._rust_resampler = old_resampler
+
     def test_interaction_record_can_redact_recognized_command(self):
         source = {"sample": 1, "command": "private spoken text", "wake_wait_seconds": 2.0}
 
@@ -73,7 +110,9 @@ class VoiceBenchmarkTests(unittest.TestCase):
         self.assertEqual(result["command"], "open browser")
         self.assertEqual(result["wake_wait_seconds"], 1.0)
         self.assertGreaterEqual(result["interaction_elapsed_seconds"], 0.0)
-        self.assertGreaterEqual(result["interaction_process_cpu_seconds"], 0.0)
+        self.assertGreaterEqual(result["interaction_python_cpu_seconds"], 0.0)
+        self.assertIsNone(result["interaction_sidecar_cpu_seconds"])
+        self.assertIsNone(result["interaction_total_cpu_seconds"])
 
     def test_hardware_metadata_records_default_microphone_without_secrets(self):
         device = {
