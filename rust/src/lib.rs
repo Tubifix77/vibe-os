@@ -20,6 +20,7 @@ pub struct StreamingResampler {
     next_output: u64,
     radius: i64,
     cutoff: f64,
+    finished: bool,
 }
 
 impl StreamingResampler {
@@ -39,11 +40,15 @@ impl StreamingResampler {
             next_output: 0,
             radius: 32,
             cutoff: 0.45 * ratio.min(1.0),
+            finished: false,
         })
     }
 
     /// Append input samples and return all output samples currently available.
     pub fn push(&mut self, input: &[f32]) -> Vec<f32> {
+        if self.finished || input.is_empty() {
+            return Vec::new();
+        }
         // A single corrupt/non-finite sample must not poison an entire stream.
         self.samples.extend(input.iter().copied().map(clean_sample));
         self.total_input += input.len() as u64;
@@ -52,6 +57,10 @@ impl StreamingResampler {
 
     /// Finish the stream and return any remaining output samples.
     pub fn finish(&mut self) -> Vec<f32> {
+        if self.finished {
+            return Vec::new();
+        }
+        self.finished = true;
         let original_end = self.total_input;
         self.produce(Some(original_end))
     }
@@ -201,6 +210,9 @@ impl SpeechSegmenter {
         if frame_size == 0 { return Err("frame size must be greater than zero"); }
         if silence_limit_frames == 0 { return Err("silence limit must be greater than zero"); }
         if max_frames == 0 { return Err("maximum frame count must be greater than zero"); }
+        if !threshold.is_finite() || threshold < 0.0 {
+            return Err("speech threshold must be a finite non-negative value");
+        }
         Ok(Self {
             frame_size,
             pre_roll_limit: pre_roll_frames,
@@ -446,6 +458,24 @@ mod tests {
         assert!(segmenter.push_frame(&[0.1, 0.1]).unwrap().is_none());
         let captured = segmenter.push_frame(&[0.0, 0.0]).unwrap().unwrap();
         assert_eq!(captured, vec![0.0, 0.0, 0.1, 0.1, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn resampler_finish_is_terminal_and_idempotent() {
+        let input = sine_wave(44_100, 440.0, 0.1);
+        let mut resampler = StreamingResampler::new(44_100, 16_000).unwrap();
+        let first = resampler.push(&input);
+        assert_eq!(first.len(), 1_600);
+        assert!(resampler.finish().is_empty());
+        assert!(resampler.finish().is_empty());
+        assert!(resampler.push(&input).is_empty());
+    }
+
+    #[test]
+    fn speech_segmenter_rejects_invalid_thresholds() {
+        assert!(SpeechSegmenter::new(1600, 3, 15, 150, f32::NAN).is_err());
+        assert!(SpeechSegmenter::new(1600, 3, 15, 150, f32::INFINITY).is_err());
+        assert!(SpeechSegmenter::new(1600, 3, 15, 150, -0.01).is_err());
     }
 
     #[test]
