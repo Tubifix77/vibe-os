@@ -569,8 +569,9 @@ class WakePhraseCarryOverTests(unittest.TestCase):
 
         captured = {}
 
-        def fake_resample(samples, up, down):
+        def fake_resample(samples, up, down, window=None):
             captured["samples"] = samples.copy()
+            captured["window"] = window
             return np.zeros(1600, dtype=np.float32)
 
         with patch.object(stt, "resample_poly", side_effect=fake_resample):
@@ -579,6 +580,7 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         source = captured["samples"]
         self.assertTrue(np.all(np.isfinite(source)))
         np.testing.assert_array_equal(source[:5], [0.0, 1.0, -1.0, 1.0, -1.0])
+        np.testing.assert_array_equal(captured["window"], stt._SCIPY_RESAMPLE_FILTER)
 
     def test_audio_frame_reports_unconvertible_device_data_before_any_backend(self):
         class FakeStream:
