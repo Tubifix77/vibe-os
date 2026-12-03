@@ -1,0 +1,7 @@
+# Dependencies required by the automated unit tests.
+# Intentionally excludes Docker, Ollama, Piper runtime and microphone hardware.
+numpy
+scipy
+sounddevice
+faster-whisper
+pytest
