@@ -1,7 +1,7 @@
 //! Small, dependency-free audio primitives for the VibeOS voice pipeline.
 //!
 //! The resampler is deliberately independent of microphone and model APIs.
- //! It is designed for causal, fixed-latency streaming and can be tested on CI.
+//! It is designed for causal, fixed-latency streaming and can be tested on CI.
 
 use std::collections::VecDeque;
 use std::f64::consts::PI;
@@ -390,9 +390,9 @@ mod tests {
         assert!(segmenter.push_frame(&[0.0, 0.0]).unwrap().is_none());
         let captured = segmenter.push_frame(&[0.0, 0.0]).unwrap().unwrap();
         assert_eq!(captured.len(), 10);
-        assert_eq!(captured[0..2], [0.0, 0.0]);
-        assert_eq!(captured[2..6], [0.1, 0.1, 0.1, 0.1]);
-        assert_eq!(captured[6..10], [0.0, 0.0, 0.0, 0.0]);
+        assert_eq!(&captured[0..2], &[0.0_f32, 0.0_f32]);
+        assert_eq!(&captured[2..6], &[0.1_f32, 0.1_f32, 0.1_f32, 0.1_f32]);
+        assert_eq!(&captured[6..10], &[0.0_f32, 0.0_f32, 0.0_f32, 0.0_f32]);
         assert!(segmenter.finish().is_none());
     }
 
@@ -411,6 +411,16 @@ mod tests {
         assert!(segmenter.push_frame(&[0.0, 0.0]).unwrap().is_none());
         assert!(segmenter.push_frame(&[0.0, 0.0]).unwrap().is_none());
         assert_eq!(segmenter.push_frame(&[0.0, 0.0]).unwrap(), Some(Vec::new()));
+    }
+
+    #[test]
+    fn speech_segmenter_enforces_maximum_capture_duration() {
+        let mut segmenter = SpeechSegmenter::new(2, 1, 10, 3, 0.02).unwrap();
+        assert!(segmenter.push_frame(&[0.1, 0.1]).unwrap().is_none());
+        assert!(segmenter.push_frame(&[0.1, 0.1]).unwrap().is_none());
+        let captured = segmenter.push_frame(&[0.1, 0.1]).unwrap().unwrap();
+        assert_eq!(captured.len(), 6);
+        assert_eq!(segmenter.frames_seen(), 3);
     }
 
     #[test]
