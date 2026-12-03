@@ -1,0 +1,35 @@
+"""Regression tests for the voice input text-hand-off helpers."""
+
+import unittest
+
+from vibe_os.stt import _command_after_wake
+
+
+class WakePhraseCarryOverTests(unittest.TestCase):
+    def test_command_after_wake_phrase_is_preserved(self):
+        self.assertEqual(
+            _command_after_wake("Computer, open the browser"),
+            "open the browser",
+        )
+
+    def test_wake_phrase_without_command_returns_empty(self):
+        self.assertEqual(_command_after_wake("Computer."), "")
+
+    def test_wake_phrase_can_follow_a_filler_word(self):
+        self.assertEqual(
+            _command_after_wake("Hey computer: list my files"),
+            "list my files",
+        )
+
+    def test_matching_is_case_insensitive(self):
+        self.assertEqual(
+            _command_after_wake("COMPUTER, check the weather"),
+            "check the weather",
+        )
+
+    def test_missing_wake_phrase_returns_empty(self):
+        self.assertEqual(_command_after_wake("open the browser"), "")
+
+
+if __name__ == "__main__":
+    unittest.main()
