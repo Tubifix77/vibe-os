@@ -443,12 +443,12 @@ def wait_for_wake():
     global _pending_command_audio
     wake_wait_started = time.perf_counter()
     _pending_command_audio = None
-    wake_engine_init_started = time.perf_counter()
+    porcupine_init_started = time.perf_counter()
     porcupine = _get_porcupine()
-    wake_engine_init_elapsed = time.perf_counter() - wake_engine_init_started
+    porcupine_init_elapsed = time.perf_counter() - porcupine_init_started
     if porcupine is not None:
         _reset_metrics("porcupine")
-        _last_metrics["porcupine_init_seconds"] = wake_engine_init_elapsed
+        _last_metrics["porcupine_init_seconds"] = porcupine_init_elapsed
         try:
             detected = _wait_for_wake_porcupine(porcupine)
             _last_metrics["wake_wait_seconds"] = (
@@ -462,7 +462,7 @@ def wait_for_wake():
             )
 
     _reset_metrics("whisper-tiny")
-    _last_metrics["porcupine_init_seconds"] = wake_engine_init_elapsed
+    _last_metrics["porcupine_init_seconds"] = porcupine_init_elapsed
     model = _get_wake_model()
     vad = _get_vad()
     pre_roll = deque(maxlen=PRE_ROLL_FRAMES)
