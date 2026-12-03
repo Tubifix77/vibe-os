@@ -542,6 +542,17 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         self.assertEqual(read_frame.call_count, 1)
         self.assertEqual(captured.size, 1600)
 
+    def test_compatibility_record_chunk_rounds_float_half_frame_up(self):
+        frames = [np.zeros(1600, dtype=np.float32) for _ in range(2)]
+        with patch.object(stt.sd, "InputStream") as input_stream, patch.object(
+            stt, "_read_frame", side_effect=frames
+        ) as read_frame:
+            input_stream.return_value.__enter__.return_value = object()
+            captured = stt.record_chunk(0.15)
+
+        self.assertEqual(read_frame.call_count, 2)
+        self.assertEqual(captured.size, 2 * 1600)
+
     def test_compatibility_record_chunk_zero_duration_does_not_open_microphone(self):
         with patch.object(stt.sd, "InputStream") as input_stream:
             captured = stt.record_chunk(0)
