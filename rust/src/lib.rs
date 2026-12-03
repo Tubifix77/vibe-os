@@ -187,6 +187,16 @@ mod tests {
     }
 
     #[test]
+    fn one_hundred_ms_microphone_frame_produces_one_hundred_ms_at_16khz() {
+        let input = sine_wave(44_100, 440.0, 0.1);
+        assert_eq!(input.len(), 4_410);
+        let mut resampler = StreamingResampler::new(44_100, 16_000).unwrap();
+        let output = resampler.push(&input);
+        assert_eq!(output.len(), 1_600);
+        // No finish call is needed to make a live microphone frame available.
+    }
+
+    #[test]
     fn chunk_boundaries_do_not_change_resampled_output() {
         let input = sine_wave(44_100, 997.0, 0.8);
         let mut whole = StreamingResampler::new(44_100, 16_000).unwrap();
