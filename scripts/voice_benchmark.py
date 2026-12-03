@@ -25,6 +25,11 @@ if str(ROOT) not in sys.path:
 from vibe_os import stt
 from vibe_os.stt import get_last_metrics, listen_command, wait_for_wake
 
+try:
+    import psutil
+except ImportError:
+    psutil = None
+
 
 def positive_int(value):
     try:
@@ -65,20 +70,55 @@ def collect_hardware_metadata():
     return metadata
 
 
+def sidecar_cpu_snapshot():
+    """Return (PID, user+system CPU seconds) for the optional Rust child process."""
+    if psutil is None:
+        return None, None
+    converter = getattr(stt, "_rust_resampler", None)
+    process = getattr(converter, "process", None)
+    pid = getattr(process, "pid", None)
+    if pid is None:
+        return None, None
+    try:
+        times = psutil.Process(pid).cpu_times()
+        return pid, float(times.user + times.system)
+    except Exception:
+        return None, None
+
+
+def sidecar_cpu_delta(start, end):
+    """Measure Rust child CPU used during one interaction when snapshots exist."""
+    start_pid, start_seconds = start
+    end_pid, end_seconds = end
+    if end_pid is None or end_seconds is None:
+        return None
+    baseline = start_seconds if start_pid == end_pid and start_seconds is not None else 0.0
+    return max(0.0, end_seconds - baseline)
+
+
 def collect_interaction(index):
     """Run one wake/command cycle and return end-to-end input timing."""
     started = time.perf_counter()
-    cpu_started = time.process_time()
+    python_cpu_started = time.process_time()
+    sidecar_started = sidecar_cpu_snapshot()
     wait_for_wake()
     command = listen_command()
     elapsed = time.perf_counter() - started
-    cpu_elapsed = time.process_time() - cpu_started
+    python_cpu_elapsed = time.process_time() - python_cpu_started
+    sidecar_elapsed = sidecar_cpu_delta(sidecar_started, sidecar_cpu_snapshot())
+    total_cpu_elapsed = (
+        python_cpu_elapsed + sidecar_elapsed
+        if sidecar_elapsed is not None
+        else None
+    )
     return {
         "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
         "sample": index,
         "command": command,
         "interaction_elapsed_seconds": elapsed,
-        "interaction_process_cpu_seconds": cpu_elapsed,
+        "interaction_python_cpu_seconds": python_cpu_elapsed,
+        "interaction_sidecar_cpu_seconds": sidecar_elapsed,
+        "interaction_total_cpu_seconds": total_cpu_elapsed,
         **get_last_metrics(),
     }
 
@@ -95,7 +135,9 @@ def summarize_interactions(results):
     """Summarize numeric timing metrics without assuming every backend emits all fields."""
     keys = (
         "interaction_elapsed_seconds",
-        "interaction_process_cpu_seconds",
+        "interaction_python_cpu_seconds",
+        "interaction_sidecar_cpu_seconds",
+        "interaction_total_cpu_seconds",
         "wake_wait_seconds",
         "wake_engine_cpu_seconds",
         "wake_inference_seconds",
@@ -160,10 +202,12 @@ def main():
         "porcupine_configured": bool(os.environ.get("PICOVOICE_ACCESS_KEY", "").strip()),
         "sample_count": count,
         "commands_redacted": args.redact_commands,
+        "sidecar_cpu_measurement_available": psutil is not None,
         "timing_semantics": (
             "interaction_elapsed_seconds includes idle time waiting for the wake phrase "
-            "and the time spent speaking; interaction_process_cpu_seconds measures "
-            "Python process CPU consumption over the same interval"
+            "and time spent speaking; interaction_python_cpu_seconds measures Python "
+            "CPU and interaction_sidecar_cpu_seconds measures the Rust child when psutil "
+            "is installed"
         ),
         **collect_hardware_metadata(),
     }
