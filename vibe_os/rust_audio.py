@@ -1,0 +1,93 @@
+"""Optional bridge to the standalone Rust audio resampler.
+
+The Python/SciPy implementation remains the default. Set
+VIBEOS_AUDIO_BACKEND=rust after building rust/Cargo.toml to opt in.
+"""
+
+import atexit
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import numpy as np
+
+
+class RustAudioResampler:
+    """Persistent pipe to the Rust mono-f32 streaming resampler."""
+
+    def __init__(self, input_rate: int, output_rate: int = 16_000):
+        if output_rate != 16_000:
+            raise ValueError("the current Rust sidecar outputs 16000 Hz")
+        configured = os.environ.get("VIBEOS_AUDIO_EXECUTABLE", "").strip()
+        if configured:
+            executable = Path(configured).expanduser()
+        else:
+            root = Path(__file__).resolve().parents[1]
+            binary = "vibeos-audio.exe" if sys.platform == "win32" else "vibeos-audio"
+            executable = root / "rust" / "target" / "release" / binary
+        if not executable.is_file():
+            raise FileNotFoundError(
+                f"Rust audio executable not found at {executable}; "
+                "build it with cargo build --release --manifest-path rust/Cargo.toml"
+            )
+
+        self.process = subprocess.Popen(
+            [str(executable), "--input-rate", str(input_rate)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=None,
+            bufsize=0,
+        )
+        self.output_rate = output_rate
+        self.closed = False
+        atexit.register(self.close)
+
+    def convert(self, samples: np.ndarray) -> np.ndarray:
+        """Convert one arbitrary input chunk, returning its matching output."""
+        if self.closed or self.process.poll() is not None:
+            raise RuntimeError("Rust audio process is not running")
+        source = np.asarray(samples, dtype="<f4").reshape(-1)
+        expected = round(source.size * self.output_rate / self._input_rate)
+        try:
+            self.process.stdin.write(source.tobytes())
+            self.process.stdin.flush()
+            payload = self._read_exact(expected * 4)
+        except (BrokenPipeError, OSError) as exc:
+            raise RuntimeError(f"Rust audio process pipe failed: {exc}") from exc
+        return np.frombuffer(payload, dtype="<f4").astype(np.float32, copy=True)
+
+    def _read_exact(self, size: int) -> bytes:
+        chunks = []
+        remaining = size
+        while remaining:
+            chunk = self.process.stdout.read(remaining)
+            if not chunk:
+                raise RuntimeError("Rust audio process closed its output unexpectedly")
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        return b"".join(chunks)
+
+    def close(self):
+        if self.closed:
+            return
+        self.closed = True
+        try:
+            if self.process.stdin:
+                self.process.stdin.close()
+            self.process.wait(timeout=2)
+        except (OSError, subprocess.TimeoutExpired):
+            self.process.kill()
+            self.process.wait()
+
+
+    @property
+    def _input_rate(self):
+        return self._rate
+
+
+def create_resampler(input_rate: int, output_rate: int = 16_000):
+    instance = RustAudioResampler.__new__(RustAudioResampler)
+    instance._rate = input_rate
+    RustAudioResampler.__init__(instance, input_rate, output_rate)
+    return instance
