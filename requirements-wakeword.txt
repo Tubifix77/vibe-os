@@ -1,0 +1,4 @@
+# Optional on-device "Computer" wake-word engine.
+# Install after requirements.txt and configure PICOVOICE_ACCESS_KEY.
+-r requirements.txt
+pvporcupine
