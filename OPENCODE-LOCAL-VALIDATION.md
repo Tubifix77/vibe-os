@@ -19,7 +19,7 @@ From the repository root, run:
 .\scripts\validate_local.ps1
 ```
 
-This runs Python syntax compilation, Python regression tests, Rust formatting, Rust unit tests, and a Rust release build. It does not need a microphone, Ollama, Docker, or Piper. If Rust/Cargo is missing, Python checks still run but the script exits with code 3 to make it clear that the overall validation is incomplete.
+This runs Python syntax compilation, Python regression tests, Rust formatting, Rust unit tests, a Rust release build, and `scripts/test_rust_sidecar.py` against the built executable. The sidecar smoke test checks fragmented stdin writes, output sample count, finite output, malformed trailing bytes, and invalid sample-rate arguments. It does not need a microphone, Ollama, Docker, or Piper. If Rust/Cargo is missing, Python checks still run but the script exits with code 3 to make it clear that the overall validation is incomplete.
 
 If Python dependencies are missing, install:
 
