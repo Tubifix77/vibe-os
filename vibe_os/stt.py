@@ -496,6 +496,9 @@ def wait_for_wake():
                     ):
                         _pending_command_audio = audio.copy()
                         print("Wake word detected.", flush=True)
+                        _last_metrics["wake_wait_seconds"] = (
+                            time.perf_counter() - wake_wait_started
+                        )
                         return True
                 else:
                     candidate = []
