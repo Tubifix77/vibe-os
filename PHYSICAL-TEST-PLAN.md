@@ -97,9 +97,10 @@ $env:VIBEOS_AUDIO_BACKEND = "rust"
 python main.py --voice
 ```
 
-For a separate voice-only benchmark, run the script from the repository root with the same environment variable set:
+For a separate voice-only benchmark, return to the repository root and run the script with the same environment variable set:
 
 ```powershell
+cd ..
 $env:VIBEOS_AUDIO_BACKEND = "rust"
 python scripts/voice_benchmark.py --count 10 --output logs/voice-benchmark-rust.jsonl
 ```
@@ -158,7 +159,7 @@ Keep the generated JSONL files and note any incorrect transcripts or missed/fals
 |---|---|---:|---:|---:|---|
 | Whisper Tiny + amplitude gate | | | | | |
 | Porcupine + amplitude gate | | | | | |
-| Porcupine + WebRTC VAD | | | | | 
+| Porcupine + WebRTC VAD | | | | |
 | Porcupine + WebRTC VAD + Rust resampler | | | | | |
 
 Do not change the LLM, Docker, parser, Piper, or existing application defaults while collecting these results. This keeps the comparison focused on voice input.
