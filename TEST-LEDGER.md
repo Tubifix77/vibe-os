@@ -9,7 +9,7 @@ Run from the repository root using `scripts/validate_local.ps1`. OpenCode should
 - [ ] Python syntax compilation (`compileall`)
 - [ ] Python regression suite (currently 39 tests: STT, Rust adapter, parser, configuration)
 - [ ] Rust formatting (`cargo fmt --check`)
-- [ ] Rust unit suite (currently 16 tests: resampling, duration, chunk invariance, bounded history, filtering, frame buffering, level measurement, segmentation, and non-finite sample handling)
+- [ ] Rust unit suite (currently 18 tests across the library and CLI: resampling, duration, chunk invariance, bounded history, filtering, frame buffering, level measurement, segmentation, non-finite sample handling, fragmented stdin framing, and malformed trailing input)
 - [ ] Rust release build (`cargo build --release`)
 - [ ] Confirm the Python suite still passes with the Rust executable absent (SciPy default/fallback)
 - [ ] Confirm the Python suite still passes with a built Rust executable available, without changing the default backend
@@ -19,7 +19,7 @@ Run from the repository root using `scripts/validate_local.ps1`. OpenCode should
 
 - [ ] Exercise the Rust sidecar over stdin/stdout with multiple writes and uneven byte chunk boundaries
 - [ ] Verify output sample count for 44.1 kHz to 16 kHz over short, 100 ms, and multi-second streams
-- [ ] Verify malformed trailing bytes produce a clear non-zero exit and stderr diagnostic
+- [ ] Verify malformed trailing bytes produce a clear non-zero exit and stderr diagnostic (the byte-framing helper has unit coverage)
 - [ ] Verify invalid input-rate arguments fail cleanly
 - [ ] Verify the Python adapter handles sidecar startup failure, early process exit, short reads/writes, close, and context-manager cleanup
 - [ ] Verify Rust opt-in falls back to SciPy if the binary is missing or fails; verify default remains SciPy
