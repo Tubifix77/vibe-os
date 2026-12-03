@@ -220,6 +220,20 @@ Decide whether the long-term target is the old laptop or a newer machine. This d
 
 These changes have been committed but have not been run against the user's actual microphone, drivers, or target hardware. Run the unit tests locally or review the GitHub Actions result, then use `PHYSICAL-TEST-PLAN.md` and `scripts/voice_benchmark.py` to test both voice input and the complete application on the target machine. Specifically check same-utterance wake-and-command, wake phrase alone followed by a separate command, first-word clipping, background noise, and microphone overflow.
 
+### Rust sidecar implementation (in progress)
+
+An isolated Rust audio crate now lives in `rust/`, alongside the Python implementation.
+
+- Added a dependency-free streaming windowed-sinc resampler for mono float32 audio, including 44.1 kHz to 16 kHz conversion.
+- The FIR is causal with a fixed 32-input-sample delay (about 0.73 ms at 44.1 kHz), allowing each 100 ms microphone frame to produce its corresponding 16 kHz frame without waiting for future audio.
+- Added arbitrary-chunk frame buffering, peak/RMS measurement, and the original amplitude-threshold speech gate as reusable Rust primitives.
+- Added a pipe-compatible `vibeos-audio` executable using little-endian float32 stdin/stdout.
+- Added a Python subprocess adapter in `vibe_os/rust_audio.py`. It is opt-in via `VIBEOS_AUDIO_BACKEND=rust`; the default remains SciPy. Missing or failed Rust binaries automatically fall back to SciPy.
+- Added Rust unit tests for duration, chunk-boundary invariance, passband response, anti-alias filtering, frame buffering, and level measurement, plus Python tests for the subprocess bridge and fallback.
+- Added a cross-platform GitHub Actions job to format, test, and build the Rust crate on Linux and Windows.
+
+The Rust code has not yet been compiled in this environment because the Rust toolchain is unavailable here. CI must verify compilation and unit tests before treating this sidecar as validated. The default Python audio path remains unchanged.
+
 ### Next engineering step
 
-Validate Porcupine and WebRTC VAD on the actual microphone, then profile the remaining audio overhead before introducing Rust. The Python voice pipeline now has optional dedicated wake detection and VAD behind the existing `wait_for_wake()` / `listen_command()` interface. Do not change Ollama, Docker, the agent prompt, or Piper as part of this work.
+Run the new Rust CI job, then compare the Rust and SciPy backends on the actual microphone using the physical test plan. Only consider making Rust the default after audio quality, frame timing, stability, and end-to-end voice behaviour are confirmed. Keep Ollama, Docker, the agent prompt, and Piper unchanged.
