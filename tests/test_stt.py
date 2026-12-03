@@ -168,6 +168,15 @@ class WakePhraseCarryOverTests(unittest.TestCase):
             sensitivities=[0.5],
         )
 
+    def test_porcupine_releases_engine_when_sample_rate_is_incompatible(self):
+        engine = SimpleNamespace(sample_rate=8000, delete=Mock())
+        module = SimpleNamespace(create=Mock(return_value=engine))
+        with patch.dict(stt.os.environ, {"PICOVOICE_ACCESS_KEY": "test-key"}), patch.dict(
+            sys.modules, {"pvporcupine": module}
+        ):
+            self.assertIsNone(stt._get_porcupine())
+        engine.delete.assert_called_once_with()
+
     def test_porcupine_falls_back_when_optional_package_is_missing(self):
         with patch.dict(stt.os.environ, {"PICOVOICE_ACCESS_KEY": "test-key"}), patch.dict(
             sys.modules, {"pvporcupine": None}
