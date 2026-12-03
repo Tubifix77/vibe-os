@@ -235,6 +235,7 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         fake = FakeResampler()
         stt._rust_resampler = None
         stt._rust_backend_disabled = False
+        stt._reset_metrics("test")
         with patch.dict(stt.os.environ, {"VIBEOS_AUDIO_BACKEND": "rust"}), patch(
             "vibe_os.rust_audio.create_resampler", return_value=fake
         ) as create:
@@ -242,6 +243,8 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         create.assert_called_once_with(stt.MIC_RATE, stt.RATE)
         self.assertEqual(fake.input_size, 4410)
         self.assertEqual(converted.size, 1600)
+        self.assertEqual(stt.get_last_metrics()["audio_backend"], "rust")
+        self.assertGreaterEqual(stt.get_last_metrics()["resampling_seconds"], 0.0)
         stt._rust_resampler = None
         stt._rust_backend_disabled = False
 
@@ -252,6 +255,7 @@ class WakePhraseCarryOverTests(unittest.TestCase):
 
         stt._rust_resampler = None
         stt._rust_backend_disabled = False
+        stt._reset_metrics("test")
         with patch.dict(stt.os.environ, {"VIBEOS_AUDIO_BACKEND": "rust"}), patch(
             "vibe_os.rust_audio.create_resampler",
             side_effect=FileNotFoundError("no Rust executable"),
@@ -261,6 +265,7 @@ class WakePhraseCarryOverTests(unittest.TestCase):
             converted = stt._read_frame(FakeStream())
         scipy_resample.assert_called_once()
         self.assertEqual(converted.size, 1600)
+        self.assertEqual(stt.get_last_metrics()["audio_backend"], "scipy")
         self.assertTrue(stt._rust_backend_disabled)
         stt._rust_backend_disabled = False
 
