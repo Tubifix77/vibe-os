@@ -370,7 +370,10 @@ def record_chunk(duration):
 
     # Round to the nearest complete input frame, with half frames rounded up
     # (built-in round uses ties-to-even and can unexpectedly turn 50 ms into 0).
-    remaining = int(math.floor(duration_seconds / FRAME_SECONDS + 0.5 + 1.0e-12))
+    frame_count = duration_seconds / FRAME_SECONDS
+    if not math.isfinite(frame_count):
+        raise ValueError("recording duration is too large")
+    remaining = int(math.floor(frame_count + 0.5 + 1.0e-12))
     if remaining == 0:
         return np.zeros(0, dtype=np.float32)
 
