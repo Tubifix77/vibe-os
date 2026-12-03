@@ -123,6 +123,25 @@ class WakePhraseCarryOverTests(unittest.TestCase):
             stt.get_last_metrics()["wake_endpoint_delay_seconds"], 0.6
         )
 
+    def test_wake_capture_reports_max_duration_without_false_endpoint_delay(self):
+        quiet = np.zeros(1600, dtype=np.float32)
+        speech = np.full(1600, 0.1, dtype=np.float32)
+        frames = [quiet] * 2 + [speech] * 148
+        stt._pending_command_audio = None
+        with patch.object(stt, "_get_porcupine", return_value=None), patch.object(
+            stt, "_get_wake_model", return_value=object()
+        ), patch.object(stt, "_get_vad", return_value=None), patch.object(
+            stt.sd, "InputStream"
+        ) as input_stream, patch.object(
+            stt, "_read_frame", side_effect=frames
+        ), patch.object(stt, "transcribe", return_value="Computer"):
+            input_stream.return_value.__enter__.return_value = object()
+            self.assertTrue(stt.wait_for_wake())
+
+        self.assertEqual(stt._pending_command_audio.size, 150 * 1600)
+        self.assertEqual(stt.get_last_metrics()["wake_capture_stop_reason"], "max_duration")
+        self.assertIsNone(stt.get_last_metrics()["wake_endpoint_delay_seconds"])
+
     def test_porcupine_success_records_total_wake_wait_time(self):
         engine = object()
         with patch.object(stt, "_get_porcupine", return_value=engine), patch.object(
