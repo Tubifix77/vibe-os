@@ -537,6 +537,30 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         self.assertTrue(np.all(np.isfinite(source)))
         np.testing.assert_array_equal(source[:5], [0.0, 1.0, -1.0, 1.0, -1.0])
 
+    def test_audio_frame_rejects_short_or_multichannel_device_reads(self):
+        expected_frames = int(stt.FRAME_SECONDS * stt.MIC_RATE)
+
+        class FakeStream:
+            def __init__(self, audio):
+                self.audio = audio
+
+            def read(self, frames):
+                self.asserted_frames = frames
+                return self.audio, False
+
+        malformed_reads = (
+            np.zeros((expected_frames - 1, 1), dtype=np.float32),
+            np.zeros((expected_frames, 2), dtype=np.float32),
+        )
+        for audio in malformed_reads:
+            with self.subTest(shape=audio.shape):
+                stream = FakeStream(audio)
+                with patch.object(stt, "resample_poly") as scipy_resample:
+                    with self.assertRaisesRegex(RuntimeError, "expected .* mono samples"):
+                        stt._read_frame(stream)
+                self.assertEqual(stream.asserted_frames, expected_frames)
+                scipy_resample.assert_not_called()
+
     def test_audio_frame_resamples_from_44100_to_16000(self):
         class FakeStream:
             def read(self, frames):
