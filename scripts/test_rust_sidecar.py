@@ -17,12 +17,18 @@ BINARY_NAME = "vibeos-audio.exe" if os.name == "nt" else "vibeos-audio"
 EXECUTABLE = ROOT / "rust" / "target" / "release" / BINARY_NAME
 
 
-def run_valid_stream(duration_seconds, input_rate=44_100):
+def run_valid_stream(duration_seconds, input_rate=44_100, corrupt_samples=False):
     input_count = int(input_rate * duration_seconds)
     samples = [
         0.5 * math.sin(2.0 * math.pi * 440.0 * i / input_rate)
         for i in range(input_count)
     ]
+    if corrupt_samples and len(samples) >= 5:
+        samples[0] = float("nan")
+        samples[1] = float("inf")
+        samples[2] = float("-inf")
+        samples[3] = 2.0
+        samples[4] = -2.0
     payload = struct.pack(f"<{len(samples)}f", *samples)
     process = subprocess.Popen(
         [str(EXECUTABLE), "--input-rate", str(input_rate)],
@@ -134,6 +140,7 @@ def main():
     for duration in (0.1, 1.0, 3.0):
         run_valid_stream(duration)
     run_valid_stream(0.25, input_rate=48_000)
+    run_valid_stream(0.1, corrupt_samples=True)
     run_invalid_input_checks()
     print("Rust sidecar protocol integration checks passed.")
     return 0
