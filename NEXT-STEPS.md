@@ -209,7 +209,7 @@ Decide whether the long-term target is the old laptop or a newer machine. This d
 - Added unit regression tests for wake-phrase parsing, inline-audio hand-off, long utterance retention, Porcupine frame buffering and fallback, WebRTC VAD frame format, 44.1 kHz-to-16 kHz frame sizing, and command-capture pre-roll/silence boundaries in `tests/test_stt.py`.
 - Added parser regression tests in `tests/test_parser.py` and configuration-default tests in `tests/test_config.py`.
 - Added runtime and development dependency manifests, a lightweight test dependency manifest, and a GitHub Actions workflow for syntax checks and unit tests on Linux and Windows.
-- The Python suite now contains 37 regression tests across speech input, the Rust process adapter, parser behaviour, and configuration defaults. The Rust crate adds 9 unit tests for signal processing and streaming behaviour.
+- The Python suite now contains 37 regression tests across speech input, the Rust process adapter, parser behaviour, and configuration defaults. The Rust crate adds 13 unit tests for signal processing, streaming, and command-segmentation behaviour.
 - Added per-stage timing metrics for wake-engine processing, Whisper wake inference, command capture, captured audio duration, and command transcription.
 - Added `scripts/voice_benchmark.py` to collect repeatable JSONL measurements without starting Ollama, Docker, the agent, or Piper.
 - Added `PHYSICAL-TEST-PLAN.md` with baseline, Porcupine, WebRTC VAD, and full-application validation steps.
@@ -226,10 +226,10 @@ An isolated Rust audio crate now lives in `rust/`, alongside the Python implemen
 
 - Added a dependency-free streaming windowed-sinc resampler for mono float32 audio, including 44.1 kHz to 16 kHz conversion.
 - The FIR is causal with a fixed 32-input-sample delay (about 0.73 ms at 44.1 kHz), allowing each 100 ms microphone frame to produce its corresponding 16 kHz frame without waiting for future audio.
-- Added arbitrary-chunk frame buffering, peak/RMS measurement, and the original amplitude-threshold speech gate as reusable Rust primitives.
+- Added arbitrary-chunk frame buffering, peak/RMS measurement, the original amplitude-threshold speech gate, and a pre-roll/silence/max-duration command segmenter as reusable Rust primitives. The segmenter can mirror the current 100 ms / 3-frame pre-roll / 1.5-second silence / 15-second maximum settings.
 - Added a pipe-compatible `vibeos-audio` executable using little-endian float32 stdin/stdout.
 - Added a Python subprocess adapter in `vibe_os/rust_audio.py`. It is opt-in via `VIBEOS_AUDIO_BACKEND=rust`; the default remains SciPy. Missing or failed Rust binaries automatically fall back to SciPy.
-- Added Rust unit tests for duration, chunk-boundary invariance, passband response, anti-alias filtering, frame buffering, and level measurement, plus Python tests for the subprocess bridge and fallback.
+- Added Rust unit tests for duration, live frame output, chunk-boundary invariance, bounded memory, passband response, anti-alias filtering, frame buffering, level measurement, and command segmentation, plus Python tests for the subprocess bridge and fallback.
 - Added a cross-platform GitHub Actions job to format, test, and build the Rust crate on Linux and Windows.
 
 The Rust code has not yet been compiled in this environment because the Rust toolchain is unavailable here. CI must verify compilation and unit tests before treating this sidecar as validated. The default Python audio path remains unchanged.
