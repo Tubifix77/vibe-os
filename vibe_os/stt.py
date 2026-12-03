@@ -47,6 +47,8 @@ def _reset_metrics(wake_backend):
     global _last_metrics
     _last_metrics = {
         "wake_backend": wake_backend,
+        "audio_backend": "scipy",
+        "resampling_seconds": 0.0,
         "wake_engine_cpu_seconds": 0.0,
         "wake_inference_seconds": 0.0,
         "command_capture_seconds": 0.0,
@@ -193,6 +195,7 @@ def _read_frame(stream):
         )
         _audio_overflow_warning_emitted = True
     mono = np.asarray(audio, dtype=np.float32).reshape(-1)
+    resample_started = time.perf_counter()
     global _rust_resampler, _rust_backend_disabled, _rust_warning_emitted
     if (
         os.environ.get("VIBEOS_AUDIO_BACKEND", "").strip().lower() == "rust"
@@ -214,6 +217,11 @@ def _read_frame(stream):
                 raise RuntimeError(
                     f"Rust resampler returned {converted.size} samples; expected {expected}"
                 )
+            _last_metrics["audio_backend"] = "rust"
+            _last_metrics["resampling_seconds"] = (
+                _last_metrics.get("resampling_seconds", 0.0)
+                + time.perf_counter() - resample_started
+            )
             return converted
         except Exception as exc:
             _rust_backend_disabled = True
@@ -229,7 +237,13 @@ def _read_frame(stream):
                     flush=True,
                 )
                 _rust_warning_emitted = True
-    return resample_poly(mono, 160, 441).astype(np.float32, copy=False)
+    converted = resample_poly(mono, 160, 441).astype(np.float32, copy=False)
+    _last_metrics["audio_backend"] = "scipy"
+    _last_metrics["resampling_seconds"] = (
+        _last_metrics.get("resampling_seconds", 0.0)
+        + time.perf_counter() - resample_started
+    )
+    return converted
 
 
 def _peak(audio):
