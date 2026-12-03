@@ -13,6 +13,7 @@ the Rust backend is available only when explicitly opted in.
 - Causal FIR filtering with a fixed 32-input-sample delay (about 0.73 ms at 44.1 kHz), avoiding a wait for future microphone frames.
 - Fixed-size frame buffering.
 - Peak/RMS measurement and the existing amplitude-threshold speech gate.
+- Pre-roll, trailing-silence, and maximum-duration command segmentation.
 - No Python, neural model, cloud, or third-party crate dependency.
 
 Wake detection, WebRTC VAD, Whisper, microphone device selection, and the VibeOS
@@ -27,8 +28,12 @@ Install the Rust stable toolchain, then from the repository root:
     cargo test --manifest-path rust/Cargo.toml
     cargo build --release --manifest-path rust/Cargo.toml
 
-The tests check output duration, chunk-boundary invariance, passband level,
-anti-alias attenuation, frame buffering, and level measurement.
+The tests check output duration, 100 ms live-frame output, chunk-boundary
+invariance, bounded memory, passband level, anti-alias attenuation, frame
+buffering, level measurement, and command segmentation. To mirror the current
+Python capture defaults at 16 kHz, construct the segmenter with frame size 1600,
+pre-roll 3 frames, silence limit 15 frames, maximum 150 frames, and threshold
+0.02.
 
 ## Streaming process protocol
 
