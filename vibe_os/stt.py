@@ -38,6 +38,9 @@ _audio_overflow_warning_emitted = False
 _vad = None
 _vad_initialized = False
 _last_metrics = {}
+_rust_resampler = None
+_rust_backend_disabled = False
+_rust_warning_emitted = False
 
 
 def _reset_metrics(wake_backend):
@@ -190,6 +193,37 @@ def _read_frame(stream):
         )
         _audio_overflow_warning_emitted = True
     mono = np.asarray(audio, dtype=np.float32).reshape(-1)
+    global _rust_resampler, _rust_backend_disabled, _rust_warning_emitted
+    if (
+        os.environ.get("VIBEOS_AUDIO_BACKEND", "").strip().lower() == "rust"
+        and not _rust_backend_disabled
+    ):
+        try:
+            if _rust_resampler is None:
+                from vibe_os.rust_audio import create_resampler
+
+                _rust_resampler = create_resampler(MIC_RATE, RATE)
+            converted = _rust_resampler.convert(mono)
+            expected = int(round(mono.size * RATE / MIC_RATE))
+            if converted.size != expected:
+                raise RuntimeError(
+                    f"Rust resampler returned {converted.size} samples; expected {expected}"
+                )
+            return converted
+        except Exception as exc:
+            _rust_backend_disabled = True
+            if _rust_resampler is not None:
+                try:
+                    _rust_resampler.close()
+                except Exception:
+                    pass
+                _rust_resampler = None
+            if not _rust_warning_emitted:
+                print(
+                    f"Rust audio backend unavailable ({exc}); falling back to SciPy.",
+                    flush=True,
+                )
+                _rust_warning_emitted = True
     return resample_poly(mono, 160, 441).astype(np.float32, copy=False)
 
 
