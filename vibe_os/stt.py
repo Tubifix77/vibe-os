@@ -53,8 +53,8 @@ def _reset_metrics(wake_backend):
         "vad_backend": "amplitude",
         "resampling_seconds": 0.0,
         "wake_wait_seconds": 0.0,
-        "wake_engine_init_seconds": 0.0,
-        "wake_engine_cpu_seconds": 0.0,
+        "porcupine_init_seconds": 0.0,
+        "porcupine_cpu_seconds": 0.0,
         "wake_inference_seconds": 0.0,
         "wake_model_load_seconds": None,
         "command_model_load_seconds": None,
@@ -371,7 +371,7 @@ def transcribe(audio, model):
 def _wait_for_wake_porcupine(engine):
     """Run Porcupine on 16 kHz frames and preserve the utterance after detection."""
     global _pending_command_audio
-    if "wake_engine_cpu_seconds" not in _last_metrics:
+    if "porcupine_cpu_seconds" not in _last_metrics:
         _reset_metrics("porcupine")
     history = deque(maxlen=10)  # one second of pre-roll at 100 ms per frame
     audio_buffer = np.zeros(0, dtype=np.int16)
@@ -398,7 +398,7 @@ def _wait_for_wake_porcupine(engine):
                     audio_buffer = audio_buffer[engine.frame_length:]
                     process_started = time.thread_time()
                     keyword_index = engine.process(pcm_frame.tolist())
-                    _last_metrics["wake_engine_cpu_seconds"] += (
+                    _last_metrics["porcupine_cpu_seconds"] += (
                         time.thread_time() - process_started
                     )
                     if keyword_index >= 0:
@@ -448,7 +448,7 @@ def wait_for_wake():
     wake_engine_init_elapsed = time.perf_counter() - wake_engine_init_started
     if porcupine is not None:
         _reset_metrics("porcupine")
-        _last_metrics["wake_engine_init_seconds"] = wake_engine_init_elapsed
+        _last_metrics["porcupine_init_seconds"] = wake_engine_init_elapsed
         try:
             detected = _wait_for_wake_porcupine(porcupine)
             _last_metrics["wake_wait_seconds"] = (
@@ -462,7 +462,7 @@ def wait_for_wake():
             )
 
     _reset_metrics("whisper-tiny")
-    _last_metrics["wake_engine_init_seconds"] = wake_engine_init_elapsed
+    _last_metrics["porcupine_init_seconds"] = wake_engine_init_elapsed
     model = _get_wake_model()
     vad = _get_vad()
     pre_roll = deque(maxlen=PRE_ROLL_FRAMES)
