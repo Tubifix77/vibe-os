@@ -29,6 +29,7 @@ if (-not $SkipRust) {
     Invoke-Check 'Format Rust sources' { cargo fmt --manifest-path rust/Cargo.toml }
     Invoke-Check 'Rust unit tests' { cargo test --manifest-path rust/Cargo.toml }
     Invoke-Check 'Rust release build' { cargo build --release --manifest-path rust/Cargo.toml }
+    Invoke-Check 'Rust sidecar protocol integration' { & $python @pythonArgs scripts/test_rust_sidecar.py }
 }
 if ($failed) { Write-Host "`nOne or more checks failed. Keep the output and fix the first failure." -ForegroundColor Red; exit 1 }
 Write-Host "`nAll checks that were available have passed." -ForegroundColor Green
