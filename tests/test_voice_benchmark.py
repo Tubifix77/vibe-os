@@ -46,6 +46,11 @@ class VoiceBenchmarkTests(unittest.TestCase):
             voice_benchmark.sidecar_cpu_delta((123, 2.5), (None, None))
         )
 
+    def test_sidecar_cpu_delta_does_not_assume_zero_after_failed_snapshot(self):
+        self.assertIsNone(
+            voice_benchmark.sidecar_cpu_delta((123, None), (123, 4.0))
+        )
+
     def test_sidecar_cpu_snapshot_reads_child_process_cpu(self):
         fake_process = type(
             "FakeProcess", (), {"cpu_times": lambda self: type(
