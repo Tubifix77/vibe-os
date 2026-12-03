@@ -436,6 +436,9 @@ mod tests {
         let mut resampler = StreamingResampler::new(44_100, 16_000).unwrap();
         let output = resampler.push(&input);
         assert_eq!(output.len(), 1_600);
+        assert_eq!(resampler.next_center, 4_410);
+        assert_eq!(resampler.phase_remainder, 0);
+        assert_eq!(resampler.phase_index, 0);
         // No finish call is needed to make a live microphone frame available.
     }
 
