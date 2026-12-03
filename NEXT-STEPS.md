@@ -1,19 +1,19 @@
 # Vibe-OS — Next Steps: Voice Input Improvements
 
-**Status:** Proposed  
+**Status:** In progress  
 **Scope:** Improve Phase 4 voice input without rewriting the agent, parser, Docker sandbox, Ollama integration, or Piper output.
 
 ## Why this is the next step
 
-The current voice input in `vibe_os/stt.py` uses faster-whisper for both wake-word detection and command transcription:
+The current voice input in `vibe_os/stt.py` originally used faster-whisper for both wake-word detection and command transcription:
 
-- The wake loop records a two-second chunk, runs Whisper Tiny on the CPU, and checks whether the transcript contains `computer`.
-- Commands are transcribed with Whisper Base on the CPU.
-- Recording is blocking (`sd.rec` followed by `sd.wait()`).
-- Audio is resampled after each recording with SciPy.
-- Command capture checks for silence in 0.5-second chunks and waits for 1.5 seconds of silence before stopping.
+- The wake loop recorded a two-second chunk, ran Whisper Tiny on the CPU, and checked whether the transcript contained `computer`.
+- Commands were transcribed with Whisper Base on the CPU.
+- Recording was blocking (`sd.rec` followed by `sd.wait()`).
+- Audio was resampled after each recording with SciPy.
+- Command capture checked for silence in 0.5-second chunks and waited for 1.5 seconds of silence before stopping.
 
-This is functional, but it does more speech recognition work than necessary for wake-word detection and adds avoidable capture/turnaround latency.
+The first incremental refactor has replaced the repeated blocking recordings with short reads from a persistent input stream while preserving the existing model and command settings. Dedicated wake-word detection and VAD remain future steps.
 
 ## Proposed voice pipeline
 
@@ -141,7 +141,6 @@ Measure each stage separately rather than judging only by the overall impression
 
 Confirm the intended recognition languages before selecting the final Whisper model and configuration: **English only, or both Danish and English?**
 
-
 ## Follow-up: Rust direction and older-hardware considerations
 
 ### Context
@@ -190,22 +189,23 @@ Rust can improve the application-side audio infrastructure: capture, buffering, 
 
 Decide whether the long-term target is the old laptop or a newer machine. This determines how aggressively to optimise for CPU-only inference, memory use, and small models. Also confirm whether voice input needs English only or both Danish and English.
 
-
 ## Implementation progress
 
-### First incremental change on main
+### Completed on main
 
 - Preserved the original Python modules under `legacy/vibe_os/` for reference.
-- Kept the existing active application modules, configuration values, agent loop, Ollama model, Docker sandbox, and Piper TTS in place.
-- Reworked `vibe_os/stt.py` to use a persistent `sounddevice.InputStream` while listening, instead of repeatedly starting blocking `sd.rec()` recordings.
-- Added short-frame speech gating so Whisper Tiny is run on detected speech candidates rather than continuously transcribing silence.
-- Replaced the general `scipy.signal.resample` call with `scipy.signal.resample_poly` for the fixed 44.1 kHz to 16 kHz conversion.
+- Kept the active application modules, configuration values, agent loop, Ollama model, Docker sandbox, and Piper TTS in place.
+- Reworked `vibe_os/stt.py` to use a persistent `sounddevice.InputStream` with short reads instead of repeatedly starting blocking `sd.rec()` recordings.
+- Added speech gating so Whisper Tiny is run on detected speech candidates rather than continuously transcribing silence.
+- Replaced general-purpose resampling with `scipy.signal.resample_poly` for the fixed 44.1 kHz to 16 kHz conversion.
 - Kept the existing `Computer` wake phrase, Tiny/Base Whisper model choices, CPU int8 configuration, English transcription, 0.02 threshold, 1.5-second command silence setting, and 15-second command cap.
+- Fixed a wake-to-command hand-off edge case: if the user says "Computer, do this" in one uninterrupted utterance, the words after "Computer" are retained and prepended to the next command capture rather than being discarded.
+- Added unit regression tests for extracting the command text after the wake phrase in `tests/test_stt.py`.
 
 ### Validation still required
 
-This change has been committed to the repository but has not been exercised against the user's actual microphone, drivers, or target hardware. Test both text mode and voice mode on the target machine before treating the refactor as complete. Measure wake-word responsiveness and command transcription accuracy, and watch for microphone overflow or missed first words.
+These changes have been committed but have not been run against the user's actual microphone, drivers, or target hardware. Run the unit tests and then test both text mode and voice mode on the target machine. Specifically check same-utterance wake-and-command, wake phrase alone followed by a separate command, first-word clipping, background noise, and microphone overflow.
 
 ### Next engineering step
 
-After the Python streaming change is tested, profile the remaining audio overhead. Then introduce a small Rust audio-capture/streaming component behind a stable interface if profiling justifies it. Do not change Ollama, Docker, the agent prompt, or Piper as part of that work.
+Implement a dedicated local wake-word detector behind the existing `wait_for_wake()` interface, but first verify model support for the exact "Computer" wake phrase. Then add VAD behind the existing command capture interface. Profile the remaining audio overhead before introducing Rust. Do not change Ollama, Docker, the agent prompt, or Piper as part of this work.
