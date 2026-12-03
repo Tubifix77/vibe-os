@@ -39,7 +39,7 @@ class RustAudioResampler:
             stderr=None,
             bufsize=0,
         )
-        self._rate = input_rate
+        self.input_rate = input_rate
         self.output_rate = output_rate
         self.closed = False
         atexit.register(self.close)
@@ -49,7 +49,7 @@ class RustAudioResampler:
         if self.closed or self.process.poll() is not None:
             raise RuntimeError("Rust audio process is not running")
         source = np.asarray(samples, dtype="<f4").reshape(-1)
-        expected = round(source.size * self.output_rate / self._input_rate)
+        expected = round(source.size * self.output_rate / self.input_rate)
         try:
             self._write_all(source.tobytes())
             self.process.stdin.flush()
@@ -88,10 +88,6 @@ class RustAudioResampler:
         except (OSError, subprocess.TimeoutExpired):
             self.process.kill()
             self.process.wait()
-
-    @property
-    def _input_rate(self):
-        return self._rate
 
 
 def create_resampler(input_rate: int, output_rate: int = 16_000):
