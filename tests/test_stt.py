@@ -117,6 +117,7 @@ class WakePhraseCarryOverTests(unittest.TestCase):
             self.assertTrue(stt.wait_for_wake())
         # 2 quiet pre-roll + 60 speech + 6 trailing-silence frames are retained.
         self.assertEqual(stt._pending_command_audio.size, 68 * 1600)
+        self.assertGreaterEqual(stt.get_last_metrics()["wake_wait_seconds"], 0.0)
 
     def test_live_porcupine_failure_falls_back_to_whisper_tiny(self):
         quiet = np.zeros(1600, dtype=np.float32)
