@@ -32,3 +32,23 @@ jobs:
         run: python -m compileall -q vibe_os tests scripts
       - name: Run unit tests
         run: python -m pytest -q
+
+  rust-audio:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path rust/Cargo.toml -- --check
+      - name: Run Rust audio-core tests
+        run: cargo test --manifest-path rust/Cargo.toml
+      - name: Build Rust audio sidecar
+        run: cargo build --release --manifest-path rust/Cargo.toml
