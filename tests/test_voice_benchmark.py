@@ -132,10 +132,14 @@ class VoiceBenchmarkTests(unittest.TestCase):
             {
                 "interaction_elapsed_seconds": 2.0,
                 "wake_wait_seconds": 1.0,
+                "wake_endpoint_delay_seconds": 0.6,
+                "command_endpoint_delay_seconds": 1.5,
             },
             {
                 "interaction_elapsed_seconds": 4.0,
                 "wake_wait_seconds": 3.0,
+                "wake_endpoint_delay_seconds": 0.6,
+                "command_endpoint_delay_seconds": 1.5,
             },
             {
                 "interaction_elapsed_seconds": 6.0,
@@ -151,6 +155,8 @@ class VoiceBenchmarkTests(unittest.TestCase):
             {"mean": 4.0, "median": 4.0, "min": 2.0, "max": 6.0},
         )
         self.assertEqual(summary["metrics"]["wake_wait_seconds"]["median"], 3.0)
+        self.assertEqual(summary["metrics"]["wake_endpoint_delay_seconds"]["median"], 0.6)
+        self.assertEqual(summary["metrics"]["command_endpoint_delay_seconds"]["median"], 1.5)
 
     def test_summary_handles_no_results(self):
         self.assertEqual(
