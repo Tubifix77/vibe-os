@@ -34,10 +34,11 @@ If Cargo is missing, install the stable Rust toolchain, reopen the terminal, and
 1. Capture the complete output and identify the first failing command.
 2. Inspect the relevant implementation and tests before editing.
 3. Fix the underlying issue; do not weaken or delete tests merely to obtain a green run.
-4. Add a regression test for every bug that can be tested without hardware.
-5. Rerun the full validation script after each meaningful fix.
-6. Review the final diff for unrelated changes, changed defaults, secrets, generated build output, and accidental legacy-file edits.
-7. Report exact commands, pass/fail results, toolchain versions, and remaining blockers. Distinguish 'not run' from 'passed'.
+4. Note that `cargo fmt` formats Rust files in place; review and retain its formatting changes rather than treating them as unrelated edits.
+5. Add a regression test for every bug that can be tested without hardware.
+6. Rerun the full validation script after each meaningful fix.
+7. Review the final diff for unrelated changes, changed defaults, secrets, generated build output, and accidental legacy-file edits.
+8. Report exact commands, pass/fail results, toolchain versions, and remaining blockers. Distinguish 'not run' from 'passed'.
 
 ## After automated validation
 
