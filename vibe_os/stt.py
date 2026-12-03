@@ -8,6 +8,7 @@ First incremental voice-pipeline refactor:
 - Use polyphase resampling, which is more efficient for this fixed rate ratio.
 """
 
+import atexit
 import math
 import operator
 import os
@@ -41,6 +42,7 @@ _SCIPY_RESAMPLE_FILTER = firwin(
     2 * 10 * 441 + 1, 1 / 441, window=("kaiser", 5.0)
 ).astype(np.float32)
 
+_porcupine_engine = None
 _wake_model = None
 _cmd_model = None
 _pending_command_audio = None
@@ -109,8 +111,28 @@ def get_last_metrics():
     return dict(_last_metrics)
 
 
+def _close_porcupine_engine(engine=None):
+    """Release the cached wake engine, or a not-yet-cached failed instance."""
+    global _porcupine_engine
+    target = _porcupine_engine if engine is None else engine
+    if target is None:
+        return
+    if target is _porcupine_engine:
+        _porcupine_engine = None
+    try:
+        target.delete()
+    except Exception:
+        pass
+
+
+atexit.register(_close_porcupine_engine)
+
+
 def _get_porcupine():
-    """Create the optional on-device Porcupine engine when configured."""
+    """Create the optional on-device Porcupine engine once per process."""
+    global _porcupine_engine
+    if _porcupine_engine is not None:
+        return _porcupine_engine
     access_key = os.environ.get("PICOVOICE_ACCESS_KEY", "").strip()
     if not access_key:
         return None
@@ -140,7 +162,7 @@ def _get_porcupine():
             sensitivities=[sensitivity],
         )
         if engine.sample_rate != RATE:
-            engine.delete()
+            _close_porcupine_engine(engine)
             print(
                 "Porcupine sample rate is incompatible with the audio pipeline; "
                 "falling back to Whisper Tiny.",
@@ -155,20 +177,18 @@ def _get_porcupine():
             if frame_length <= 0:
                 raise ValueError("invalid Porcupine frame length")
         except (AttributeError, TypeError, ValueError, OverflowError):
-            engine.delete()
+            _close_porcupine_engine(engine)
             print(
                 "Porcupine returned an invalid frame length; "
                 "falling back to Whisper Tiny.",
                 flush=True,
             )
             return None
+        _porcupine_engine = engine
         return engine
     except Exception as exc:
         if engine is not None:
-            try:
-                engine.delete()
-            except Exception:
-                pass
+            _close_porcupine_engine(engine)
         print(
             f"Could not initialize Porcupine ({exc}); falling back to Whisper Tiny.",
             flush=True,
@@ -540,11 +560,9 @@ def _wait_for_wake_porcupine(engine):
                 )
                 print("Wake word detected.", flush=True)
                 return True
-    finally:
-        try:
-            engine.delete()
-        except Exception:
-            pass
+    except Exception:
+        _close_porcupine_engine(engine)
+        raise
 
 
 def wait_for_wake():
