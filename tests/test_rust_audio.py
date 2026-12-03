@@ -87,6 +87,14 @@ class RustAudioAdapterTests(unittest.TestCase):
             RustAudioResampler(44_100, 8_000)
         popen.assert_not_called()
 
+    @patch("vibe_os.rust_audio.subprocess.Popen")
+    def test_rejects_invalid_input_sample_rates_before_starting_process(self, popen):
+        for sample_rate in (0, 7_999, 192_001, 44_100.5):
+            with self.subTest(sample_rate=sample_rate):
+                with self.assertRaises(ValueError):
+                    RustAudioResampler(sample_rate)
+        popen.assert_not_called()
+
     @patch("vibe_os.rust_audio.Path.is_file", return_value=False)
     def test_reports_missing_executable(self, _is_file):
         with self.assertRaises(FileNotFoundError):
