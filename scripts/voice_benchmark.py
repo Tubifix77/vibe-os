@@ -106,11 +106,15 @@ def collect_interaction(index):
     elapsed = time.perf_counter() - started
     python_cpu_elapsed = time.process_time() - python_cpu_started
     sidecar_elapsed = sidecar_cpu_delta(sidecar_started, sidecar_cpu_snapshot())
-    total_cpu_elapsed = (
-        python_cpu_elapsed + sidecar_elapsed
-        if sidecar_elapsed is not None
-        else None
-    )
+    metrics = get_last_metrics()
+    if sidecar_elapsed is not None:
+        total_cpu_elapsed = python_cpu_elapsed + sidecar_elapsed
+    elif metrics.get("audio_backend") == "rust":
+        # The child exists, but its CPU cannot be measured without psutil.
+        total_cpu_elapsed = None
+    else:
+        # SciPy runs in the Python process; there is no separate audio child.
+        total_cpu_elapsed = python_cpu_elapsed
     return {
         "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
         "sample": index,
@@ -119,7 +123,7 @@ def collect_interaction(index):
         "interaction_python_cpu_seconds": python_cpu_elapsed,
         "interaction_sidecar_cpu_seconds": sidecar_elapsed,
         "interaction_total_cpu_seconds": total_cpu_elapsed,
-        **get_last_metrics(),
+        **metrics,
     }
 
 
