@@ -52,9 +52,6 @@ impl StreamingResampler {
     /// Flush the FIR tail. Call once at end-of-stream.
     pub fn finish(&mut self) -> Vec<f32> {
         let original_end = self.total_input;
-        self.samples
-            .extend(std::iter::repeat(0.0).take(self.radius as usize));
-        self.total_input += self.radius as u64;
         self.produce(Some(original_end))
     }
 
@@ -76,15 +73,20 @@ impl StreamingResampler {
             let center = (numerator / denominator) as i64;
             let remainder = (numerator % denominator) as f64 / denominator as f64;
 
+            // Causal FIR: center the kernel radius samples behind the current
+            // input position. This adds a fixed sub-millisecond delay but lets
+            // every input frame produce its corresponding output frame without
+            // waiting for future microphone samples.
             if let Some(limit) = final_limit {
                 if center as u64 >= limit { break; }
             }
-            if center + self.radius >= self.total_input as i64 { break; }
+            if center >= self.total_input as i64 { break; }
+            let filter_center = center - self.radius;
 
             let mut weighted = 0.0_f64;
             let mut weight_sum = 0.0_f64;
-            for index in (center - self.radius)..=(center + self.radius) {
-                let distance = index as f64 - (center as f64 + remainder);
+            for index in (filter_center - self.radius)..=(filter_center + self.radius) {
+                let distance = index as f64 - (filter_center as f64 + remainder);
                 let normalized = distance / self.radius as f64;
                 let window = if normalized.abs() <= 1.0 {
                     0.42 + 0.5 * (PI * normalized).cos()
@@ -108,7 +110,7 @@ impl StreamingResampler {
 
         let next_numerator = self.next_output as u128 * self.input_rate as u128;
         let next_center = (next_numerator / self.output_rate as u128) as i64;
-        let keep_from = (next_center - self.radius - 1).max(0);
+        let keep_from = (next_center - 2 * self.radius - 1).max(0);
         while self.base_index < keep_from && !self.samples.is_empty() {
             self.samples.pop_front();
             self.base_index += 1;
