@@ -174,6 +174,25 @@ def run_invalid_input_checks():
             raise RuntimeError(f"invalid input rate {rate!r} was not rejected")
 
 
+    for arguments in (
+        ["--unknown"],
+        ["--input-rate"],
+        ["--input-rate", "44100", "extra"],
+    ):
+        invalid_arguments = subprocess.run(
+            [str(EXECUTABLE), *arguments],
+            input=b"",
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=10,
+            check=False,
+        )
+        if invalid_arguments.returncode != 2:
+            raise RuntimeError(
+                f"invalid CLI arguments {arguments!r} were not rejected"
+            )
+
+
 def main():
     if not EXECUTABLE.is_file():
         print(f"Rust sidecar not found: {EXECUTABLE}", file=sys.stderr)
