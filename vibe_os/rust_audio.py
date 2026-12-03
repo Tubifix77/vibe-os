@@ -39,6 +39,7 @@ class RustAudioResampler:
             stderr=None,
             bufsize=0,
         )
+        self._rate = input_rate
         self.output_rate = output_rate
         self.closed = False
         atexit.register(self.close)
@@ -87,7 +88,4 @@ class RustAudioResampler:
 
 
 def create_resampler(input_rate: int, output_rate: int = 16_000):
-    instance = RustAudioResampler.__new__(RustAudioResampler)
-    instance._rate = input_rate
-    RustAudioResampler.__init__(instance, input_rate, output_rate)
-    return instance
+    return RustAudioResampler(input_rate, output_rate)
