@@ -23,7 +23,7 @@ model inference or change application settings.
 
 Install the Rust stable toolchain, then from the repository root:
 
-    cargo fmt --manifest-path rust/Cargo.toml -- --check
+    cargo fmt --manifest-path rust/Cargo.toml
     cargo test --manifest-path rust/Cargo.toml
     cargo build --release --manifest-path rust/Cargo.toml
 
