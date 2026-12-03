@@ -17,15 +17,15 @@ BINARY_NAME = "vibeos-audio.exe" if os.name == "nt" else "vibeos-audio"
 EXECUTABLE = ROOT / "rust" / "target" / "release" / BINARY_NAME
 
 
-def run_valid_stream(duration_seconds):
-    input_count = int(44_100 * duration_seconds)
+def run_valid_stream(duration_seconds, input_rate=44_100):
+    input_count = int(input_rate * duration_seconds)
     samples = [
-        0.5 * math.sin(2.0 * math.pi * 440.0 * i / 44_100)
+        0.5 * math.sin(2.0 * math.pi * 440.0 * i / input_rate)
         for i in range(input_count)
     ]
     payload = struct.pack(f"<{len(samples)}f", *samples)
     process = subprocess.Popen(
-        [str(EXECUTABLE)],
+        [str(EXECUTABLE), "--input-rate", str(input_rate)],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -74,7 +74,7 @@ def run_valid_stream(duration_seconds):
     output = b"".join(output_parts)
     if return_code != 0:
         raise RuntimeError(f"sidecar exited {return_code}: {stderr.decode(errors='replace')}")
-    expected_count = math.ceil(input_count * 16_000 / 44_100)
+    expected_count = math.ceil(input_count * 16_000 / input_rate)
     if len(output) != expected_count * 4:
         raise RuntimeError(
             f"expected {expected_count} output samples, received {len(output) // 4}"
@@ -116,6 +116,7 @@ def main():
         return 2
     for duration in (0.1, 1.0, 3.0):
         run_valid_stream(duration)
+    run_valid_stream(0.25, input_rate=48_000)
     run_invalid_input_checks()
     print("Rust sidecar protocol integration checks passed.")
     return 0
