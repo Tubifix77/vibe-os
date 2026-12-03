@@ -119,6 +119,18 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         self.assertEqual(stt._pending_command_audio.size, 68 * 1600)
         self.assertGreaterEqual(stt.get_last_metrics()["wake_wait_seconds"], 0.0)
 
+    def test_porcupine_success_records_total_wake_wait_time(self):
+        engine = object()
+        with patch.object(stt, "_get_porcupine", return_value=engine), patch.object(
+            stt, "_wait_for_wake_porcupine", return_value=True
+        ) as wait:
+            self.assertTrue(stt.wait_for_wake())
+
+        wait.assert_called_once_with(engine)
+        metrics = stt.get_last_metrics()
+        self.assertEqual(metrics["wake_backend"], "porcupine")
+        self.assertGreaterEqual(metrics["wake_wait_seconds"], 0.0)
+
     def test_live_porcupine_failure_falls_back_to_whisper_tiny(self):
         quiet = np.zeros(1600, dtype=np.float32)
         speech = np.full(1600, 0.1, dtype=np.float32)
