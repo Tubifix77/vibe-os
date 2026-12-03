@@ -41,7 +41,7 @@ def positive_int(value):
     return parsed
 
 
-def system_memory_total_mb():
+def system_memory_total_mib():
     if psutil is None:
         return None
     try:
@@ -157,8 +157,8 @@ def collect_interaction(index):
         "interaction_python_cpu_seconds": python_cpu_elapsed,
         "interaction_sidecar_cpu_seconds": sidecar_elapsed,
         "interaction_total_cpu_seconds": total_cpu_elapsed,
-        "python_rss_mb_at_end": python_rss_mb,
-        "sidecar_rss_mb_at_end": sidecar_rss_mb,
+        "python_rss_mib_at_end": python_rss_mb,
+        "sidecar_rss_mib_at_end": sidecar_rss_mb,
         **metrics,
     }
 
@@ -178,8 +178,8 @@ def summarize_interactions(results):
         "interaction_python_cpu_seconds",
         "interaction_sidecar_cpu_seconds",
         "interaction_total_cpu_seconds",
-        "python_rss_mb_at_end",
-        "sidecar_rss_mb_at_end",
+        "python_rss_mib_at_end",
+        "sidecar_rss_mib_at_end",
         "wake_wait_seconds",
         "wake_engine_init_seconds",
         "wake_engine_cpu_seconds",
@@ -247,7 +247,7 @@ def main():
         "commands_redacted": args.redact_commands,
         "sidecar_cpu_measurement_available": psutil is not None,
         "memory_measurement_available": psutil is not None,
-        "system_memory_total_mb": system_memory_total_mb(),
+        "system_memory_total_mib": system_memory_total_mib(),
         "timing_semantics": (
             "interaction_elapsed_seconds includes idle time waiting for the wake phrase "
             "and time spent speaking; interaction_python_cpu_seconds measures Python "
