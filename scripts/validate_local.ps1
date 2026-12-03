@@ -15,7 +15,7 @@ function Invoke-Check {
     } else { Write-Host "PASSED: $Name" -ForegroundColor Green }
 }
 $python = $null
-if (Get-Command py -ErrorAction SilentlyContinue) { $python = 'py'; $pythonArgs = @('-3.11') }
+if (Get-Command py -ErrorAction SilentlyContinue) { $python = 'py'; $pythonArgs = @('-3') }
 elseif (Get-Command python -ErrorAction SilentlyContinue) { $python = 'python'; $pythonArgs = @() }
 else { Write-Error 'Python was not found. Install Python 3.11.'; exit 2 }
 if (-not $SkipRust -and -not (Get-Command cargo -ErrorAction SilentlyContinue)) {
