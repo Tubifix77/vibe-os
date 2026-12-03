@@ -184,6 +184,26 @@ class WakePhraseCarryOverTests(unittest.TestCase):
             sensitivities=[0.5],
         )
 
+    def test_porcupine_non_finite_sensitivity_uses_safe_default(self):
+        for configured in ("nan", "inf", "-inf"):
+            with self.subTest(configured=configured):
+                engine = SimpleNamespace(sample_rate=stt.RATE)
+                create = Mock(return_value=engine)
+                module = SimpleNamespace(create=create)
+                with patch.dict(
+                    stt.os.environ,
+                    {
+                        "PICOVOICE_ACCESS_KEY": "test-key",
+                        "PICOVOICE_SENSITIVITY": configured,
+                    },
+                ), patch.dict(sys.modules, {"pvporcupine": module}):
+                    self.assertIs(stt._get_porcupine(), engine)
+                create.assert_called_once_with(
+                    access_key="test-key",
+                    keywords=[stt.WAKE_WORD],
+                    sensitivities=[0.5],
+                )
+
     def test_porcupine_releases_engine_when_sample_rate_is_incompatible(self):
         engine = SimpleNamespace(sample_rate=8000, delete=Mock())
         module = SimpleNamespace(create=Mock(return_value=engine))
