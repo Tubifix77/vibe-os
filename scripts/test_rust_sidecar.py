@@ -161,16 +161,17 @@ def run_invalid_input_checks():
     if malformed.returncode != 2 or b"incomplete f32 sample" not in malformed.stderr:
         raise RuntimeError("malformed trailing bytes were not rejected clearly")
 
-    invalid_rate = subprocess.run(
-        [str(EXECUTABLE), "--input-rate", "0"],
-        input=b"",
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        timeout=10,
-        check=False,
-    )
-    if invalid_rate.returncode != 2:
-        raise RuntimeError("invalid input rate was not rejected")
+    for rate in ("0", "7999", "192001", "not-a-rate"):
+        invalid_rate = subprocess.run(
+            [str(EXECUTABLE), "--input-rate", rate],
+            input=b"",
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=10,
+            check=False,
+        )
+        if invalid_rate.returncode != 2:
+            raise RuntimeError(f"invalid input rate {rate!r} was not rejected")
 
 
 def main():
