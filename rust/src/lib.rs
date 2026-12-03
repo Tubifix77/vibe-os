@@ -6,6 +6,15 @@
 use std::collections::VecDeque;
 use std::f64::consts::PI;
 
+fn greatest_common_divisor(mut left: u32, mut right: u32) -> u32 {
+    while right != 0 {
+        let remainder = left % right;
+        left = right;
+        right = remainder;
+    }
+    left
+}
+
 /// Streaming windowed-sinc resampler. Input and output are mono f32 samples.
 ///
 /// The implementation uses a symmetric low-pass FIR kernel and retains only
@@ -20,6 +29,9 @@ pub struct StreamingResampler {
     next_output: u64,
     radius: i64,
     cutoff: f64,
+    // Coefficients repeat with the rational resampling phase. Precomputing
+    // them removes 65 window/sinc/trigonometric evaluations per output sample.
+    kernel_phases: Vec<Vec<f64>>,
     finished: bool,
 }
 
@@ -31,6 +43,40 @@ impl StreamingResampler {
             return Err("sample rates must be between 8000 and 192000 Hz");
         }
         let ratio = output_rate as f64 / input_rate as f64;
+        let radius = 32_i64;
+        let cutoff = 0.45 * ratio.min(1.0);
+        let phase_count = output_rate / greatest_common_divisor(input_rate, output_rate);
+        let mut kernel_phases = Vec::with_capacity(phase_count as usize);
+        for phase in 0..phase_count {
+            let remainder = (
+                (phase as u128 * input_rate as u128) % output_rate as u128
+            ) as f64 / output_rate as f64;
+            let mut kernel = Vec::with_capacity((2 * radius + 1) as usize);
+            let mut weight_sum = 0.0_f64;
+            for index in -2 * radius..=0 {
+                let distance = index as f64 - remainder;
+                let normalized = distance / radius as f64;
+                let window = if normalized.abs() <= 1.0 {
+                    0.42 + 0.5 * (PI * normalized).cos()
+                        + 0.08 * (2.0 * PI * normalized).cos()
+                } else { 0.0 };
+                let argument = 2.0 * cutoff * distance;
+                let sinc = if argument.abs() < 1.0e-12 {
+                    1.0
+                } else { (PI * argument).sin() / (PI * argument) };
+                let weight = 2.0 * cutoff * sinc * window;
+                kernel.push(weight);
+                weight_sum += weight;
+            }
+            if weight_sum.abs() > 1.0e-12 {
+                for weight in &mut kernel {
+                    *weight /= weight_sum;
+                }
+            } else {
+                kernel.fill(0.0);
+            }
+            kernel_phases.push(kernel);
+        }
         Ok(Self {
             input_rate,
             output_rate,
@@ -38,8 +84,9 @@ impl StreamingResampler {
             base_index: 0,
             total_input: 0,
             next_output: 0,
-            radius: 32,
-            cutoff: 0.45 * ratio.min(1.0),
+            radius,
+            cutoff,
+            kernel_phases,
             finished: false,
         })
     }
@@ -81,39 +128,22 @@ impl StreamingResampler {
             let numerator = self.next_output as u128 * self.input_rate as u128;
             let denominator = self.output_rate as u128;
             let center = (numerator / denominator) as i64;
-            let remainder = (numerator % denominator) as f64 / denominator as f64;
+            let phase = ((self.next_output as u128 * self.input_rate as u128)
+                % self.output_rate as u128) as usize;
 
             // Causal FIR: center the kernel radius samples behind the current
-            // input position. This adds a fixed sub-millisecond delay but lets
-            // every input frame produce its corresponding output frame without
-            // waiting for future microphone samples.
+            // input position. The precomputed phase kernel keeps this suitable
+            // for continuous real-time microphone frames on slower CPUs.
             if let Some(limit) = final_limit {
                 if center as u64 >= limit { break; }
             }
             if center >= self.total_input as i64 { break; }
-            let filter_center = center - self.radius;
-
-            let mut weighted = 0.0_f64;
-            let mut weight_sum = 0.0_f64;
-            for index in (filter_center - self.radius)..=(filter_center + self.radius) {
-                let distance = index as f64 - (filter_center as f64 + remainder);
-                let normalized = distance / self.radius as f64;
-                let window = if normalized.abs() <= 1.0 {
-                    0.42 + 0.5 * (PI * normalized).cos()
-                        + 0.08 * (2.0 * PI * normalized).cos()
-                } else { 0.0 };
-                let argument = 2.0 * self.cutoff * distance;
-                let sinc = if argument.abs() < 1.0e-12 {
-                    1.0
-                } else { (PI * argument).sin() / (PI * argument) };
-                let weight = 2.0 * self.cutoff * sinc * window;
-                weighted += self.sample_at(index) * weight;
-                weight_sum += weight;
+            let filter_start = center - 2 * self.radius;
+            let kernel = &self.kernel_phases[phase];
+            let mut value = 0.0_f64;
+            for (offset, weight) in kernel.iter().enumerate() {
+                value += self.sample_at(filter_start + offset as i64) * weight;
             }
-
-            let value = if weight_sum.abs() > 1.0e-12 {
-                weighted / weight_sum
-            } else { 0.0 };
             output.push(value.clamp(-1.0, 1.0) as f32);
             self.next_output += 1;
         }
