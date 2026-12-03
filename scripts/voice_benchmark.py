@@ -9,8 +9,10 @@ or Piper, so its measurements isolate the microphone/wake/STT stages.
 
 import argparse
 import json
+import math
 import os
 import platform
+import statistics
 import sys
 import time
 from datetime import datetime
@@ -81,6 +83,37 @@ def collect_interaction(index):
     }
 
 
+def summarize_interactions(results):
+    """Summarize numeric timing metrics without assuming every backend emits all fields."""
+    keys = (
+        "interaction_elapsed_seconds",
+        "interaction_process_cpu_seconds",
+        "wake_wait_seconds",
+        "wake_engine_cpu_seconds",
+        "wake_inference_seconds",
+        "command_capture_seconds",
+        "command_audio_seconds",
+        "command_transcription_seconds",
+        "resampling_seconds",
+    )
+    summary = {"type": "summary", "completed_samples": len(results), "metrics": {}}
+    for key in keys:
+        values = [
+            result[key]
+            for result in results
+            if isinstance(result.get(key), (int, float))
+            and math.isfinite(result[key])
+        ]
+        if values:
+            summary["metrics"][key] = {
+                "mean": statistics.fmean(values),
+                "median": statistics.median(values),
+                "min": min(values),
+                "max": max(values),
+            }
+    return summary
+
+
 def main():
     parser = argparse.ArgumentParser(description="Benchmark VibeOS voice input.")
     parser.add_argument(
@@ -121,9 +154,11 @@ def main():
 
     print(f"Collecting {count} voice interactions. Say 'Computer' and a command.")
     print("Say 'Computer, stop benchmark' to finish early. Press Ctrl+C to stop.")
+    results = []
     try:
         for index in range(1, count + 1):
             result = collect_interaction(index)
+            results.append(result)
             command = result["command"]
             line = json.dumps(result, ensure_ascii=False)
             print(line, flush=True)
@@ -139,7 +174,11 @@ def main():
     except KeyboardInterrupt:
         print("\nBenchmark interrupted.")
     finally:
+        summary = summarize_interactions(results)
+        summary_line = json.dumps(summary, ensure_ascii=False)
+        print(summary_line, flush=True)
         if output:
+            output.write(summary_line + "\n")
             output.close()
 
 
