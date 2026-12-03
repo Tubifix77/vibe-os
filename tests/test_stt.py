@@ -134,6 +134,30 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         with patch.dict(stt.os.environ, {"PICOVOICE_ACCESS_KEY": ""}):
             self.assertIsNone(stt._get_porcupine())
 
+    def test_webrtc_vad_receives_valid_20ms_pcm_frames(self):
+        class FakeVad:
+            def __init__(self):
+                self.calls = 0
+
+            def is_speech(self, frame, sample_rate):
+                self.calls += 1
+                self.asserted_length = len(frame)
+                self.asserted_rate = sample_rate
+                return self.calls == 3
+
+        vad = FakeVad()
+        speech = np.full(1600, 0.1, dtype=np.float32)
+        self.assertTrue(stt._is_speech(speech, vad))
+        self.assertEqual(vad.calls, 3)
+        self.assertEqual(vad.asserted_length, 640)
+        self.assertEqual(vad.asserted_rate, stt.RATE)
+
+    def test_legacy_amplitude_threshold_remains_the_default(self):
+        loud = np.full(1600, 0.03, dtype=np.float32)
+        quiet = np.full(1600, 0.01, dtype=np.float32)
+        self.assertTrue(stt._is_speech(loud))
+        self.assertFalse(stt._is_speech(quiet))
+
     def test_audio_frame_resamples_from_44100_to_16000(self):
         class FakeStream:
             def read(self, frames):
