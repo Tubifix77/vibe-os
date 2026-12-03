@@ -1,7 +1,7 @@
 """Regression tests for the voice input text-hand-off helpers."""
 
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import numpy as np
 
@@ -58,7 +58,7 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         record.assert_called_once_with()
         self.assertEqual(
             decode.call_args_list,
-            [unittest.mock.call("wake-audio", model), unittest.mock.call("command-audio", model)],
+            [call("wake-audio", model), call("command-audio", model)],
         )
 
     def test_base_model_strips_wake_phrase_from_inline_command(self):
