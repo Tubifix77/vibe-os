@@ -192,12 +192,18 @@ def wait_for_wake():
 def listen_command():
     """Record and transcribe a command after the wake phrase."""
     global _pending_command_text
-    model = _get_cmd_model()
-    audio = record_until_silence()
-    spoken_command = transcribe(audio, model)
     pending = _pending_command_text
     _pending_command_text = ""
-    return " ".join(part for part in (pending, spoken_command) if part).strip()
+
+    # wait_for_wake() already waited for the phrase to end and transcribed
+    # the complete utterance. Do not open the microphone and wait again when
+    # the user supplied the command in the same breath.
+    if pending:
+        return pending
+
+    model = _get_cmd_model()
+    audio = record_until_silence()
+    return transcribe(audio, model)
 
 
 if __name__ == "__main__":
