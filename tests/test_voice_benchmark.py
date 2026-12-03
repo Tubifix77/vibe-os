@@ -18,6 +18,21 @@ class VoiceBenchmarkTests(unittest.TestCase):
                 with self.assertRaises(argparse.ArgumentTypeError):
                     voice_benchmark.positive_int(value)
 
+    def test_rust_total_cpu_is_unknown_when_sidecar_cannot_be_measured(self):
+        with patch.object(voice_benchmark, "wait_for_wake"), patch.object(
+            voice_benchmark, "listen_command", return_value="open browser"
+        ), patch.object(
+            voice_benchmark,
+            "get_last_metrics",
+            return_value={"audio_backend": "rust"},
+        ), patch.object(
+            voice_benchmark, "sidecar_cpu_snapshot", return_value=(None, None)
+        ):
+            result = voice_benchmark.collect_interaction(1)
+
+        self.assertIsNone(result["interaction_sidecar_cpu_seconds"])
+        self.assertIsNone(result["interaction_total_cpu_seconds"])
+
     def test_sidecar_cpu_delta_handles_persistent_and_new_child_processes(self):
         self.assertEqual(
             voice_benchmark.sidecar_cpu_delta((123, 2.5), (123, 4.0)),
@@ -112,7 +127,10 @@ class VoiceBenchmarkTests(unittest.TestCase):
         self.assertGreaterEqual(result["interaction_elapsed_seconds"], 0.0)
         self.assertGreaterEqual(result["interaction_python_cpu_seconds"], 0.0)
         self.assertIsNone(result["interaction_sidecar_cpu_seconds"])
-        self.assertIsNone(result["interaction_total_cpu_seconds"])
+        self.assertEqual(
+            result["interaction_total_cpu_seconds"],
+            result["interaction_python_cpu_seconds"],
+        )
 
     def test_hardware_metadata_records_default_microphone_without_secrets(self):
         device = {
