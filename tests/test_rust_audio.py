@@ -144,6 +144,8 @@ class RustAudioAdapterTests(unittest.TestCase):
         self.assertTrue(process.waited)
         self.assertTrue(process.stdout.closed)
         unregister.assert_called_once_with(converter.close)
+        converter.close()
+        unregister.assert_called_once_with(converter.close)
         with self.assertRaises(RuntimeError):
             converter.__enter__()
 
