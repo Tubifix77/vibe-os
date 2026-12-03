@@ -56,7 +56,9 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install sidecar smoke-test dependency
-        run: python -m pip install numpy
+      - name: Install Python test dependencies
+        run: python -m pip install -r requirements-test.txt
+      - name: Run Python regression suite with Rust binary available
+        run: python -m pytest -q
       - name: Test real Rust executable and Python adapter pipes
         run: python scripts/test_rust_sidecar.py
