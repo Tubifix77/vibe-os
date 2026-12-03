@@ -172,11 +172,14 @@ class WakePhraseCarryOverTests(unittest.TestCase):
             stt.sd, "InputStream"
         ) as input_stream, patch.object(
             stt, "_read_frame", side_effect=frames
+        ), patch.object(
+            stt.time, "process_time", side_effect=[1.0, 1.1, 1.1, 1.2, 1.2, 1.3, 1.3, 1.4]
         ):
             input_stream.return_value.__enter__.return_value = object()
             self.assertTrue(stt._wait_for_wake_porcupine(engine))
         self.assertEqual(engine.processed_lengths, [512] * 4)
         self.assertTrue(engine.deleted)
+        self.assertAlmostEqual(stt.get_last_metrics()["wake_engine_cpu_seconds"], 0.4)
         self.assertEqual(stt._pending_command_audio.size, 8 * 1600)
 
     def test_porcupine_is_disabled_without_an_access_key(self):
