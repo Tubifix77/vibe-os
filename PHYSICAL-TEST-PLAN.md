@@ -21,7 +21,7 @@ python -m pip install -r requirements.txt
 Check that the microphone is visible to Windows and that the existing application dependencies are installed. Keep the current Ollama model, Docker image, Piper voice, and application settings unchanged. Install optional `psutil` to include Rust child-process CPU and memory measurements:
 
 ```powershell
-python -m pip install psutil
+python -m pip install -r requirements-benchmark.txt
 ```
 
 For repeatable voice-only measurements, run:
