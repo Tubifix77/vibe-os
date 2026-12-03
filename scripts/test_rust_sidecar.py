@@ -143,7 +143,17 @@ def run_python_adapter_smoke():
                     f"Python adapter returned {second_output.size} samples for next frame"
                 )
 
-            complete_output = np.concatenate((fragmented_output, second_output))
+            corrupt_frame = np.zeros(4_410, dtype=np.float32)
+            corrupt_frame[:5] = [np.nan, np.inf, -np.inf, 2.0, -2.0]
+            corrupt_output = converter.convert(corrupt_frame)
+            if corrupt_output.size != 1_600:
+                raise RuntimeError(
+                    f"Python adapter returned {corrupt_output.size} samples for corrupt frame"
+                )
+
+            complete_output = np.concatenate(
+                (fragmented_output, second_output, corrupt_output)
+            )
             if not np.all(np.isfinite(complete_output)):
                 raise RuntimeError("Python adapter received non-finite output")
             if np.any(np.abs(complete_output) > 1.0):
