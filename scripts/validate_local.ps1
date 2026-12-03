@@ -29,7 +29,20 @@ if (-not $SkipRust) {
     Invoke-Check 'Format Rust sources' { cargo fmt --manifest-path rust/Cargo.toml }
     Invoke-Check 'Rust unit tests' { cargo test --manifest-path rust/Cargo.toml }
     Invoke-Check 'Rust release build' { cargo build --release --manifest-path rust/Cargo.toml }
-    Invoke-Check 'Rust sidecar protocol integration' { & $python @pythonArgs scripts/test_rust_sidecar.py }
+    $originalAudioBackend = [Environment]::GetEnvironmentVariable('VIBEOS_AUDIO_BACKEND', 'Process')
+    try {
+        Remove-Item Env:VIBEOS_AUDIO_BACKEND -ErrorAction SilentlyContinue
+        Invoke-Check 'Python regression tests with Rust binary present and SciPy default' {
+            & $python @pythonArgs -m pytest -q
+        }
+    } finally {
+        if ($null -eq $originalAudioBackend) {
+            Remove-Item Env:VIBEOS_AUDIO_BACKEND -ErrorAction SilentlyContinue
+        } else {
+            $env:VIBEOS_AUDIO_BACKEND = $originalAudioBackend
+        }
+    }
+    Invoke-Check 'Rust sidecar and Python adapter protocol integration' { & $python @pythonArgs scripts/test_rust_sidecar.py }
 }
 if ($failed) { Write-Host "`nOne or more checks failed. Keep the output and fix the first failure." -ForegroundColor Red; exit 1 }
 Write-Host "`nAll checks that were available have passed." -ForegroundColor Green
