@@ -518,6 +518,17 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         finally:
             stt._cmd_model = old_model
 
+    def test_compatibility_record_chunk_rounds_duration_to_whole_frames(self):
+        frames = [np.full(1600, value, dtype=np.float32) for value in (0.1, 0.2, 0.3)]
+        with patch.object(stt.sd, "InputStream") as input_stream, patch.object(
+            stt, "_read_frame", side_effect=frames
+        ) as read_frame:
+            input_stream.return_value.__enter__.return_value = object()
+            captured = stt.record_chunk(0.3)
+
+        self.assertEqual(read_frame.call_count, 3)
+        self.assertEqual(captured.size, 3 * 1600)
+
     def test_command_capture_keeps_preroll_and_stops_after_silence(self):
         quiet = np.zeros(1600, dtype=np.float32)
         speech = np.full(1600, 0.1, dtype=np.float32)
