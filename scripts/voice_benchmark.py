@@ -181,6 +181,7 @@ def summarize_interactions(results):
         "python_rss_mb_at_end",
         "sidecar_rss_mb_at_end",
         "wake_wait_seconds",
+        "wake_engine_init_seconds",
         "wake_engine_cpu_seconds",
         "wake_inference_seconds",
         "wake_model_load_seconds",
