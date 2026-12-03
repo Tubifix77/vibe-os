@@ -2,7 +2,8 @@
 
 This is an experimental, standalone Rust implementation of low-level audio
 processing currently present in the Python voice input path. It is developed
-alongside Python and is **not enabled by the application yet**.
+alongside Python. The application keeps the Python/SciPy path as its default;
+the Rust backend is available only when explicitly opted in.
 
 ## Current scope
 
@@ -39,9 +40,10 @@ The vibeos-audio executable is a small pipe-compatible prototype:
 - Optional argument: --input-rate 48000 (or another supported rate).
 - EOF finalizes the stream; an incomplete 4-byte sample is reported as an error.
 
-A future Python adapter can start this process only when explicitly configured,
-stream raw float32 frames to stdin, read converted frames from stdout, and fall
-back to the existing SciPy path if the executable is absent or exits
-unexpectedly. Do not enable that adapter by default until the Rust and Python
-outputs have been compared on real microphone recordings and the full
-application has passed its physical test plan.
+The Python adapter in vibe_os/rust_audio.py starts this process only when
+VIBEOS_AUDIO_BACKEND=rust is explicitly set. It streams float32 frames to stdin,
+reads the corresponding 16 kHz frames from stdout, and falls back to the
+existing SciPy path if the executable is absent or exits unexpectedly. The
+default remains Python/SciPy until both backends have been compared on real
+microphone recordings and the full application has passed its physical test
+plan.
