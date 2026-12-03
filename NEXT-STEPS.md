@@ -201,7 +201,8 @@ Decide whether the long-term target is the old laptop or a newer machine. This d
 - Replaced general-purpose resampling with `scipy.signal.resample_poly` for the fixed 44.1 kHz to 16 kHz conversion.
 - Kept the existing `Computer` wake phrase, Tiny/Base Whisper model choices, CPU int8 configuration, English transcription, 0.02 threshold, 1.5-second command silence setting, and 15-second command cap.
 - Fixed the wake-to-command hand-off: if the user says "Computer, do this" in one uninterrupted utterance, the wake listener retains that audio and the existing Base model transcribes it as the command. This avoids both losing the command and waiting for a second utterance.
-- Added unit regression tests for wake-phrase parsing, inline-audio hand-off, and command-capture pre-roll/silence boundaries in `tests/test_stt.py`.
+- Added unit regression tests for wake-phrase parsing, inline-audio hand-off, 44.1 kHz-to-16 kHz frame sizing, and command-capture pre-roll/silence boundaries in `tests/test_stt.py`.
+- Added a one-time console warning if the audio input stream reports an overflow, so dropped microphone frames are visible during final hardware testing.
 
 ### Validation still required
 
