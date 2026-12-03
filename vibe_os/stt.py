@@ -153,6 +153,7 @@ def wait_for_wake():
     speech_active = False
     silence_seconds = 0.0
     candidate_seconds = 0.0
+    wake_detected = False
 
     print("Listening for wake word: Computer", flush=True)
     with sd.InputStream(
@@ -180,24 +181,45 @@ def wait_for_wake():
             else:
                 silence_seconds += FRAME_SECONDS
 
+            # Once Tiny has found the wake phrase, keep capturing the same
+            # utterance until its end. This prevents a long inline command
+            # from being truncated at the wake-candidate evaluation window.
+            if wake_detected:
+                if (
+                    silence_seconds >= WAKE_SILENCE
+                    or candidate_seconds >= MAX_LISTEN
+                ):
+                    _pending_command_audio = np.concatenate(candidate).astype(
+                        np.float32, copy=False
+                    )
+                    print("Wake word detected.", flush=True)
+                    return True
+                continue
+
             # Run Whisper once per spoken phrase, not once per silent 2s window.
-            if silence_seconds >= WAKE_SILENCE or candidate_seconds >= max(6.0, WAKE_CHUNK * 3):
+            if (
+                silence_seconds >= WAKE_SILENCE
+                or candidate_seconds >= max(6.0, WAKE_CHUNK * 3)
+            ):
                 audio = np.concatenate(candidate).astype(np.float32, copy=False)
                 heard = transcribe(audio, model)
                 if WAKE_WORD in heard.lower():
-                    # Retain the captured audio when a command followed the
-                    # wake phrase, so the more accurate Base model can decode it.
-                    # Keep the whole utterance even if Tiny only recognized
-                    # the wake phrase. Base gets a second chance to recover
-                    # command words that Tiny may have missed.
-                    _pending_command_audio = audio.copy()
-                    print("Wake word detected.", flush=True)
-                    return True
-                candidate = []
-                pre_roll.clear()
-                speech_active = False
-                silence_seconds = 0.0
-                candidate_seconds = 0.0
+                    wake_detected = True
+                    # If the phrase has already ended, hand off immediately.
+                    # Otherwise the loop above keeps collecting the full utterance.
+                    if (
+                        silence_seconds >= WAKE_SILENCE
+                        or candidate_seconds >= MAX_LISTEN
+                    ):
+                        _pending_command_audio = audio.copy()
+                        print("Wake word detected.", flush=True)
+                        return True
+                else:
+                    candidate = []
+                    pre_roll.clear()
+                    speech_active = False
+                    silence_seconds = 0.0
+                    candidate_seconds = 0.0
 
 
 def listen_command():
