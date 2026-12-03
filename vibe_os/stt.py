@@ -310,16 +310,26 @@ def _command_after_wake(transcript):
 
 def record_chunk(duration):
     """Compatibility helper: record a fixed duration using a streaming input."""
+    try:
+        duration_seconds = float(duration)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("recording duration must be a finite non-negative number") from exc
+    if not math.isfinite(duration_seconds) or duration_seconds < 0:
+        raise ValueError("recording duration must be a finite non-negative number")
+
+    # Round to the nearest complete input frame, with half frames rounded up
+    # (built-in round uses ties-to-even and can unexpectedly turn 50 ms into 0).
+    remaining = int(math.floor(duration_seconds / FRAME_SECONDS + 0.5))
+    if remaining == 0:
+        return np.zeros(0, dtype=np.float32)
+
     chunks = []
-    remaining = max(0, int(round(duration / FRAME_SECONDS)))
     with sd.InputStream(
         samplerate=MIC_RATE, channels=1, dtype="float32"
     ) as stream:
         for _ in range(remaining):
             chunks.append(_read_frame(stream))
-    if not chunks:
-        return np.zeros(0, dtype=np.float32)
-    return np.concatenate(chunks)
+    return np.concatenate(chunks).astype(np.float32, copy=False)
 
 
 def record_until_silence():
