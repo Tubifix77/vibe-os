@@ -21,7 +21,7 @@ The key design insight: instead of forcing the LLM into a rigid tool-call format
 
 - **LLM:** qwen3:8b via Ollama (thinking OFF, 5.2GB VRAM)
 - **TTS:** Piper with lessac voice
-- **STT:** faster-whisper (tiny for wake word, base for commands)
+- **STT:** Porcupine (optional "Computer" wake detection) or faster-whisper Tiny fallback; faster-whisper Base for commands
 - **Sandbox:** Docker Desktop (python:3.11-slim)
 - **Host:** Windows 11, Python
 
@@ -36,7 +36,7 @@ Repository
 │   ├── sandbox.py       # Docker container management
 │   ├── llm_client.py    # Ollama API wrapper
 │   ├── tts.py           # Piper TTS output
-│   ├── stt.py           # Whisper STT input + wake phrase
+│   ├── stt.py           # Streaming audio, wake detection, STT and VAD
 │   ├── tools.py         # Tool registry and execution
 │   ├── config.py        # Settings
 │   └── logger.py        # Logging
