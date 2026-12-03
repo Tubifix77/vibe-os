@@ -93,6 +93,23 @@ class RustAudioAdapterTests(unittest.TestCase):
     @patch("vibe_os.rust_audio.atexit.register")
     @patch("vibe_os.rust_audio.subprocess.Popen")
     @patch("vibe_os.rust_audio.Path.is_file", return_value=True)
+    def test_rejects_multichannel_input_without_writing_to_sidecar(
+        self, _is_file, popen, _register
+    ):
+        process = FakeProcess(b"")
+        popen.return_value = process
+        converter = RustAudioResampler(44_100)
+
+        with self.assertRaisesRegex(ValueError, "one-dimensional mono"):
+            converter.convert(np.zeros((4410, 2), dtype=np.float32))
+
+        self.assertEqual(process.stdin.getvalue(), b"")
+        self.assertEqual(converter._total_input_samples, 0)
+        converter.close()
+
+    @patch("vibe_os.rust_audio.atexit.register")
+    @patch("vibe_os.rust_audio.subprocess.Popen")
+    @patch("vibe_os.rust_audio.Path.is_file", return_value=True)
     def test_sanitizes_input_without_mutating_callers_array(
         self, _is_file, popen, _register
     ):
