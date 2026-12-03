@@ -537,17 +537,23 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         self.assertTrue(np.all(np.isfinite(source)))
         np.testing.assert_array_equal(source[:5], [0.0, 1.0, -1.0, 1.0, -1.0])
 
-    def test_audio_frame_reports_unconvertible_device_data(self):
+    def test_audio_frame_reports_unconvertible_device_data_before_any_backend(self):
         class FakeStream:
             def read(self, frames):
                 return np.full((frames, 1), "not-a-sample", dtype=object), False
 
-        with patch.object(stt, "resample_poly") as scipy_resample:
-            with self.assertRaisesRegex(
-                RuntimeError, "cannot be converted to float32"
-            ):
-                stt._read_frame(FakeStream())
-        scipy_resample.assert_not_called()
+        for backend in ("scipy", "rust"):
+            with self.subTest(backend=backend), patch.dict(
+                stt.os.environ, {"VIBEOS_AUDIO_BACKEND": backend}, clear=True
+            ), patch.object(stt, "resample_poly") as scipy_resample, patch(
+                "vibe_os.rust_audio.create_resampler"
+            ) as rust_resampler:
+                with self.assertRaisesRegex(
+                    RuntimeError, "cannot be converted to float32"
+                ):
+                    stt._read_frame(FakeStream())
+                scipy_resample.assert_not_called()
+                rust_resampler.assert_not_called()
 
     def test_audio_frame_rejects_short_or_multichannel_device_reads(self):
         expected_frames = int(stt.FRAME_SECONDS * stt.MIC_RATE)
