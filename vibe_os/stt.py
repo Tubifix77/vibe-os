@@ -170,12 +170,11 @@ def _get_porcupine():
 
 def _get_vad():
     """Load optional WebRTC VAD when explicitly enabled in the environment."""
-    global _vad, _vad_initialized
+    global _vad, _vad_initialized, _vad_failed_instance
     if _vad_initialized:
         _last_metrics["vad_backend"] = "webrtcvad" if _vad is not None else "amplitude"
         return _vad
     _vad_initialized = True
-    global _vad_failed_instance
     _vad_failed_instance = None
 
     enabled = os.environ.get("VIBEOS_VAD", "").strip().lower()
