@@ -1,7 +1,9 @@
 """Regression tests for the voice input text-hand-off helpers."""
 
 import unittest
+from unittest.mock import patch
 
+from vibe_os import stt
 from vibe_os.stt import _command_after_wake
 
 
@@ -29,6 +31,24 @@ class WakePhraseCarryOverTests(unittest.TestCase):
 
     def test_missing_wake_phrase_returns_empty(self):
         self.assertEqual(_command_after_wake("open the browser"), "")
+
+    def test_inline_command_does_not_wait_for_another_recording(self):
+        stt._pending_command_text = "open the browser"
+        with patch.object(stt, "_get_cmd_model") as get_model, patch.object(
+            stt, "record_until_silence"
+        ) as record:
+            self.assertEqual(stt.listen_command(), "open the browser")
+        get_model.assert_not_called()
+        record.assert_not_called()
+
+    def test_empty_pending_text_records_a_separate_command(self):
+        stt._pending_command_text = ""
+        with patch.object(stt, "_get_cmd_model", return_value=object()), patch.object(
+            stt, "record_until_silence", return_value="audio"
+        ) as record, patch.object(stt, "transcribe", return_value="list files") as decode:
+            self.assertEqual(stt.listen_command(), "list files")
+        record.assert_called_once_with()
+        decode.assert_called_once()
 
 
 if __name__ == "__main__":
