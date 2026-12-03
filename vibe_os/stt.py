@@ -200,7 +200,12 @@ def _read_frame(stream):
     ):
         try:
             if _rust_resampler is None:
-                from vibe_os.rust_audio import create_resampler
+                try:
+                    from vibe_os.rust_audio import create_resampler
+                except ImportError:
+                    # The documented launcher runs main.py from inside vibe_os,
+                    # where modules are imported by their short names.
+                    from rust_audio import create_resampler
 
                 _rust_resampler = create_resampler(MIC_RATE, RATE)
             converted = _rust_resampler.convert(mono)
