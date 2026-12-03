@@ -311,7 +311,7 @@ def _command_after_wake(transcript):
 def record_chunk(duration):
     """Compatibility helper: record a fixed duration using a streaming input."""
     chunks = []
-    remaining = max(0, int(duration / FRAME_SECONDS))
+    remaining = max(0, int(round(duration / FRAME_SECONDS)))
     with sd.InputStream(
         samplerate=MIC_RATE, channels=1, dtype="float32"
     ) as stream:
