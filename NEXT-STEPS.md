@@ -21,7 +21,7 @@ The first incremental refactor has replaced the repeated blocking recordings wit
 Microphone (continuous capture)
         |
         v
-openWakeWord — detect "Computer" locally
+Porcupine (optional) / Whisper Tiny fallback — detect "Computer" locally
         |
         v
 Voice activity detection (VAD) — find speech start/end
