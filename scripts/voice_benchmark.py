@@ -83,6 +83,14 @@ def collect_interaction(index):
     }
 
 
+def interaction_record(result, redact_command=False):
+    """Return a JSON-safe record with optional transcript redaction."""
+    record = dict(result)
+    if redact_command and "command" in record:
+        record["command"] = "[redacted]"
+    return record
+
+
 def summarize_interactions(results):
     """Summarize numeric timing metrics without assuming every backend emits all fields."""
     keys = (
@@ -129,6 +137,11 @@ def main():
         type=Path,
         help="Optional JSONL output path for the measurements.",
     )
+    parser.add_argument(
+        "--redact-commands",
+        action="store_true",
+        help="Do not write recognized command text to the console or JSONL file.",
+    )
     args = parser.parse_args()
     count = args.count
 
@@ -146,6 +159,7 @@ def main():
         "requested_vad_backend": os.environ.get("VIBEOS_VAD", "amplitude"),
         "porcupine_configured": bool(os.environ.get("PICOVOICE_ACCESS_KEY", "").strip()),
         "sample_count": count,
+        "commands_redacted": args.redact_commands,
         **collect_hardware_metadata(),
     }
     session_line = json.dumps(session, ensure_ascii=False)
@@ -162,7 +176,10 @@ def main():
             result = collect_interaction(index)
             results.append(result)
             command = result["command"]
-            line = json.dumps(result, ensure_ascii=False)
+            line = json.dumps(
+                interaction_record(result, args.redact_commands),
+                ensure_ascii=False,
+            )
             print(line, flush=True)
             if output:
                 output.write(line + "\n")
