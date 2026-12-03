@@ -222,6 +222,48 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         self.assertTrue(stt._is_speech(loud))
         self.assertFalse(stt._is_speech(quiet))
 
+    def test_audio_frame_uses_opt_in_rust_backend(self):
+        class FakeStream:
+            def read(self, frames):
+                return np.ones((frames, 1), dtype=np.float32), False
+
+        class FakeResampler:
+            def convert(self, samples):
+                self.input_size = samples.size
+                return np.zeros(1600, dtype=np.float32)
+
+        fake = FakeResampler()
+        stt._rust_resampler = None
+        stt._rust_backend_disabled = False
+        with patch.dict(stt.os.environ, {"VIBEOS_AUDIO_BACKEND": "rust"}), patch(
+            "vibe_os.rust_audio.create_resampler", return_value=fake
+        ) as create:
+            converted = stt._read_frame(FakeStream())
+        create.assert_called_once_with(stt.MIC_RATE, stt.RATE)
+        self.assertEqual(fake.input_size, 4410)
+        self.assertEqual(converted.size, 1600)
+        stt._rust_resampler = None
+        stt._rust_backend_disabled = False
+
+    def test_audio_frame_falls_back_to_scipy_if_rust_backend_is_unavailable(self):
+        class FakeStream:
+            def read(self, frames):
+                return np.ones((frames, 1), dtype=np.float32), False
+
+        stt._rust_resampler = None
+        stt._rust_backend_disabled = False
+        with patch.dict(stt.os.environ, {"VIBEOS_AUDIO_BACKEND": "rust"}), patch(
+            "vibe_os.rust_audio.create_resampler",
+            side_effect=FileNotFoundError("no Rust executable"),
+        ), patch.object(
+            stt, "resample_poly", return_value=np.zeros(1600, dtype=np.float32)
+        ) as scipy_resample:
+            converted = stt._read_frame(FakeStream())
+        scipy_resample.assert_called_once()
+        self.assertEqual(converted.size, 1600)
+        self.assertTrue(stt._rust_backend_disabled)
+        stt._rust_backend_disabled = False
+
     def test_audio_frame_resamples_from_44100_to_16000(self):
         class FakeStream:
             def read(self, frames):
