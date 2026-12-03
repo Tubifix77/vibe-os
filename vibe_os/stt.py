@@ -279,11 +279,18 @@ def _read_frame(stream):
         )
         _audio_overflow_warning_emitted = True
     raw_audio = np.asarray(audio, dtype=np.float32)
-    if raw_audio.size != frames:
+    if raw_audio.ndim == 1:
+        mono = raw_audio
+    elif raw_audio.ndim == 2 and raw_audio.shape[1] == 1:
+        mono = raw_audio[:, 0]
+    else:
         raise RuntimeError(
-            f"microphone returned {raw_audio.size} samples; expected {frames} mono samples"
+            f"microphone returned shape {raw_audio.shape}; expected {frames} mono samples"
         )
-    mono = raw_audio.reshape(-1)
+    if mono.size != frames:
+        raise RuntimeError(
+            f"microphone returned {mono.size} samples; expected {frames} mono samples"
+        )
     # Keep corrupted device samples from propagating NaN/Inf through either
     # resampling backend and into VAD/Whisper. Normal microphone samples are
     # already in this range, so the existing signal is unchanged.
