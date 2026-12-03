@@ -1,0 +1,252 @@
+//! Small, dependency-free audio primitives for the VibeOS voice pipeline.
+//!
+//! The resampler is deliberately independent of microphone and model APIs so
+//! it can be tested on every CI platform before it is connected to Python.
+
+use std::collections::VecDeque;
+use std::f64::consts::PI;
+
+/// Streaming windowed-sinc resampler. Input and output are mono f32 samples.
+///
+/// The implementation uses a symmetric low-pass FIR kernel and retains only
+/// the history needed for the next output sample. Calls to push may use any
+/// chunk size; output is invariant to chunk boundaries.
+pub struct StreamingResampler {
+    input_rate: u32,
+    output_rate: u32,
+    samples: VecDeque<f32>,
+    base_index: i64,
+    total_input: u64,
+    next_output: u64,
+    radius: i64,
+    cutoff: f64,
+}
+
+impl StreamingResampler {
+    pub fn new(input_rate: u32, output_rate: u32) -> Result<Self, &'static str> {
+        if !(8_000..=192_000).contains(&input_rate)
+            || !(8_000..=192_000).contains(&output_rate)
+        {
+            return Err("sample rates must be between 8000 and 192000 Hz");
+        }
+        let ratio = output_rate as f64 / input_rate as f64;
+        Ok(Self {
+            input_rate,
+            output_rate,
+            samples: VecDeque::new(),
+            base_index: 0,
+            total_input: 0,
+            next_output: 0,
+            radius: 32,
+            cutoff: 0.45 * ratio.min(1.0),
+        })
+    }
+
+    /// Append input samples and return all output samples currently available.
+    pub fn push(&mut self, input: &[f32]) -> Vec<f32> {
+        self.samples.extend(input.iter().copied());
+        self.total_input += input.len() as u64;
+        self.produce(None)
+    }
+
+    /// Flush the FIR tail. Call once at end-of-stream.
+    pub fn finish(&mut self) -> Vec<f32> {
+        let original_end = self.total_input;
+        self.samples
+            .extend(std::iter::repeat(0.0).take(self.radius as usize));
+        self.total_input += self.radius as u64;
+        self.produce(Some(original_end))
+    }
+
+    pub fn input_rate(&self) -> u32 { self.input_rate }
+    pub fn output_rate(&self) -> u32 { self.output_rate }
+
+    fn sample_at(&self, absolute_index: i64) -> f64 {
+        if absolute_index < 0 { return 0.0; }
+        let relative = absolute_index - self.base_index;
+        if relative < 0 { return 0.0; }
+        self.samples.get(relative as usize).copied().unwrap_or(0.0) as f64
+    }
+
+    fn produce(&mut self, final_limit: Option<u64>) -> Vec<f32> {
+        let mut output = Vec::new();
+        loop {
+            let numerator = self.next_output as u128 * self.input_rate as u128;
+            let denominator = self.output_rate as u128;
+            let center = (numerator / denominator) as i64;
+            let remainder = (numerator % denominator) as f64 / denominator as f64;
+
+            if let Some(limit) = final_limit {
+                if center as u64 >= limit { break; }
+            }
+            if center + self.radius >= self.total_input as i64 { break; }
+
+            let mut weighted = 0.0_f64;
+            let mut weight_sum = 0.0_f64;
+            for index in (center - self.radius)..=(center + self.radius) {
+                let distance = index as f64 - (center as f64 + remainder);
+                let normalized = distance / self.radius as f64;
+                let window = if normalized.abs() <= 1.0 {
+                    0.42 + 0.5 * (PI * normalized).cos()
+                        + 0.08 * (2.0 * PI * normalized).cos()
+                } else { 0.0 };
+                let argument = 2.0 * self.cutoff * distance;
+                let sinc = if argument.abs() < 1.0e-12 {
+                    1.0
+                } else { (PI * argument).sin() / (PI * argument) };
+                let weight = 2.0 * self.cutoff * sinc * window;
+                weighted += self.sample_at(index) * weight;
+                weight_sum += weight;
+            }
+
+            let value = if weight_sum.abs() > 1.0e-12 {
+                weighted / weight_sum
+            } else { 0.0 };
+            output.push(value.clamp(-1.0, 1.0) as f32);
+            self.next_output += 1;
+        }
+
+        let next_numerator = self.next_output as u128 * self.input_rate as u128;
+        let next_center = (next_numerator / self.output_rate as u128) as i64;
+        let keep_from = (next_center - self.radius - 1).max(0);
+        while self.base_index < keep_from && !self.samples.is_empty() {
+            self.samples.pop_front();
+            self.base_index += 1;
+        }
+        output
+    }
+}
+
+/// Basic level measurements for one mono frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AudioLevel {
+    pub peak: f32,
+    pub rms: f32,
+    pub is_speech: bool,
+}
+
+pub fn measure_level(samples: &[f32], threshold: f32) -> AudioLevel {
+    if samples.is_empty() {
+        return AudioLevel { peak: 0.0, rms: 0.0, is_speech: false };
+    }
+    let mut peak = 0.0_f32;
+    let mut sum_squares = 0.0_f64;
+    for &sample in samples {
+        let value = sample.clamp(-1.0, 1.0);
+        peak = peak.max(value.abs());
+        sum_squares += (value as f64) * (value as f64);
+    }
+    let rms = (sum_squares / samples.len() as f64).sqrt() as f32;
+    AudioLevel { peak, rms, is_speech: peak >= threshold }
+}
+
+/// Fixed-size frame splitter. It never loses samples between arbitrary pushes.
+pub struct FrameBuffer {
+    frame_size: usize,
+    pending: VecDeque<f32>,
+}
+
+impl FrameBuffer {
+    pub fn new(frame_size: usize) -> Result<Self, &'static str> {
+        if frame_size == 0 { return Err("frame size must be greater than zero"); }
+        Ok(Self { frame_size, pending: VecDeque::new() })
+    }
+
+    pub fn push(&mut self, samples: &[f32]) -> Vec<Vec<f32>> {
+        self.pending.extend(samples.iter().copied());
+        let mut frames = Vec::new();
+        while self.pending.len() >= self.frame_size {
+            frames.push(self.pending.drain(..self.frame_size).collect());
+        }
+        frames
+    }
+
+    pub fn pending_samples(&self) -> usize { self.pending.len() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sine_wave(rate: u32, hz: f64, seconds: f64) -> Vec<f32> {
+        let count = (rate as f64 * seconds) as usize;
+        (0..count)
+            .map(|n| (2.0 * PI * hz * n as f64 / rate as f64).sin() as f32 * 0.7)
+            .collect()
+    }
+
+    #[test]
+    fn converts_44100_to_16000_with_expected_duration() {
+        let input = sine_wave(44_100, 440.0, 1.0);
+        let mut resampler = StreamingResampler::new(44_100, 16_000).unwrap();
+        let mut output = resampler.push(&input);
+        output.extend(resampler.finish());
+        assert!((output.len() as i64 - 16_000).abs() <= 1);
+    }
+
+    #[test]
+    fn chunk_boundaries_do_not_change_resampled_output() {
+        let input = sine_wave(44_100, 997.0, 0.8);
+        let mut whole = StreamingResampler::new(44_100, 16_000).unwrap();
+        let mut expected = whole.push(&input);
+        expected.extend(whole.finish());
+        let mut chunked = StreamingResampler::new(44_100, 16_000).unwrap();
+        let mut actual = Vec::new();
+        for chunk in input.chunks(137) { actual.extend(chunked.push(chunk)); }
+        actual.extend(chunked.finish());
+        assert_eq!(actual.len(), expected.len());
+        for (left, right) in actual.iter().zip(expected.iter()) {
+            assert!((left - right).abs() < 1.0e-6);
+        }
+    }
+
+    #[test]
+    fn preserves_passband_sine_level() {
+        let input = sine_wave(44_100, 1_000.0, 1.0);
+        let mut resampler = StreamingResampler::new(44_100, 16_000).unwrap();
+        let mut output = resampler.push(&input);
+        output.extend(resampler.finish());
+        let measured = measure_level(&output[100..output.len() - 100], 0.02);
+        assert!(measured.rms > 0.4 && measured.rms < 0.55);
+        assert!(measured.is_speech);
+    }
+
+    #[test]
+    fn attenuates_frequencies_above_output_nyquist() {
+        let input = sine_wave(44_100, 12_000.0, 1.0);
+        let mut resampler = StreamingResampler::new(44_100, 16_000).unwrap();
+        let mut output = resampler.push(&input);
+        output.extend(resampler.finish());
+        let measured = measure_level(&output[100..output.len() - 100], 0.02);
+        assert!(measured.rms < 0.03, "unexpected alias energy: {}", measured.rms);
+    }
+
+    #[test]
+    fn frame_buffer_handles_irregular_chunks_without_dropping_samples() {
+        let mut buffer = FrameBuffer::new(4).unwrap();
+        assert_eq!(buffer.push(&[1.0, 2.0, 3.0]), Vec::<Vec<f32>>::new());
+        assert_eq!(buffer.pending_samples(), 3);
+        assert_eq!(
+            buffer.push(&[4.0, 5.0, 6.0, 7.0, 8.0]),
+            vec![vec![1.0, 2.0, 3.0, 4.0], vec![5.0, 6.0, 7.0, 8.0]]
+        );
+        assert_eq!(buffer.pending_samples(), 0);
+    }
+
+    #[test]
+    fn measures_peak_rms_and_speech_gate() {
+        let level = measure_level(&[0.1, -0.2, 0.1, -0.2], 0.15);
+        assert!((level.peak - 0.2).abs() < 1.0e-6);
+        assert!((level.rms - 0.158_113_88).abs() < 1.0e-6);
+        assert!(level.is_speech);
+        assert!(!measure_level(&[0.01, -0.01], 0.02).is_speech);
+        assert!(!measure_level(&[], 0.02).is_speech);
+    }
+
+    #[test]
+    fn rejects_invalid_sample_rates_and_frame_sizes() {
+        assert!(StreamingResampler::new(0, 16_000).is_err());
+        assert!(StreamingResampler::new(44_100, 0).is_err());
+        assert!(FrameBuffer::new(0).is_err());
+    }
+}
