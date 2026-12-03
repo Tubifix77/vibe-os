@@ -364,6 +364,7 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         for invalid in (
             np.full(1600, np.nan, dtype=np.float32),
             np.full(1600, 1.1, dtype=np.float32),
+            np.zeros(1599, dtype=np.float32),
         ):
             with self.subTest(invalid_value=invalid[0]):
                 class FakeResampler:
