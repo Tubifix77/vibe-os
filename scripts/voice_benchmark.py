@@ -88,6 +88,26 @@ def sidecar_cpu_snapshot():
         return pid, None
 
 
+def process_memory_snapshot():
+    """Return end-of-interaction Python and Rust-child resident memory in MiB."""
+    if psutil is None:
+        return None, None
+    try:
+        python_rss = psutil.Process(os.getpid()).memory_info().rss / (1024 * 1024)
+    except Exception:
+        python_rss = None
+    sidecar_rss = None
+    converter = getattr(stt, "_rust_resampler", None)
+    process = getattr(converter, "process", None)
+    pid = getattr(process, "pid", None)
+    if pid is not None:
+        try:
+            sidecar_rss = psutil.Process(pid).memory_info().rss / (1024 * 1024)
+        except Exception:
+            pass
+    return python_rss, sidecar_rss
+
+
 def sidecar_cpu_delta(start, end):
     """Measure Rust child CPU used during one interaction when snapshots exist."""
     start_pid, start_seconds = start
@@ -110,6 +130,7 @@ def collect_interaction(index):
     elapsed = time.perf_counter() - started
     python_cpu_elapsed = time.process_time() - python_cpu_started
     sidecar_elapsed = sidecar_cpu_delta(sidecar_started, sidecar_cpu_snapshot())
+    python_rss_mb, sidecar_rss_mb = process_memory_snapshot()
     metrics = get_last_metrics()
     if sidecar_elapsed is not None:
         total_cpu_elapsed = python_cpu_elapsed + sidecar_elapsed
@@ -127,6 +148,8 @@ def collect_interaction(index):
         "interaction_python_cpu_seconds": python_cpu_elapsed,
         "interaction_sidecar_cpu_seconds": sidecar_elapsed,
         "interaction_total_cpu_seconds": total_cpu_elapsed,
+        "python_rss_mb_at_end": python_rss_mb,
+        "sidecar_rss_mb_at_end": sidecar_rss_mb,
         **metrics,
     }
 
@@ -146,6 +169,8 @@ def summarize_interactions(results):
         "interaction_python_cpu_seconds",
         "interaction_sidecar_cpu_seconds",
         "interaction_total_cpu_seconds",
+        "python_rss_mb_at_end",
+        "sidecar_rss_mb_at_end",
         "wake_wait_seconds",
         "wake_engine_cpu_seconds",
         "wake_inference_seconds",
@@ -211,6 +236,12 @@ def main():
         "sample_count": count,
         "commands_redacted": args.redact_commands,
         "sidecar_cpu_measurement_available": psutil is not None,
+        "memory_measurement_available": psutil is not None,
+        "system_memory_total_mb": (
+            psutil.virtual_memory().total / (1024 * 1024)
+            if psutil is not None
+            else None
+        ),
         "timing_semantics": (
             "interaction_elapsed_seconds includes idle time waiting for the wake phrase "
             "and time spent speaking; interaction_python_cpu_seconds measures Python "
