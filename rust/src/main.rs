@@ -34,6 +34,19 @@ fn decode_samples(carry: &mut Vec<u8>, bytes: &[u8]) -> Vec<f32> {
     samples
 }
 
+fn write_samples(writer: &mut impl Write, samples: &[f32]) -> io::Result<()> {
+    if samples.is_empty() {
+        return Ok(());
+    }
+    // Batch the f32 encoding into one buffered write instead of issuing one
+    // Write call per output sample on the real-time sidecar path.
+    let mut bytes = Vec::with_capacity(samples.len() * 4);
+    for sample in samples {
+        bytes.extend_from_slice(&sample.to_le_bytes());
+    }
+    writer.write_all(&bytes)
+}
+
 fn validate_complete_input(carry: &[u8]) -> io::Result<()> {
     if carry.is_empty() {
         Ok(())
@@ -65,16 +78,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         let count = reader.read(&mut bytes)?;
         if count == 0 { break; }
         let input = decode_samples(&mut carry, &bytes[..count]);
-        for sample in resampler.push(&input) {
-            writer.write_all(&sample.to_le_bytes())?;
-        }
+        let output = resampler.push(&input);
+        write_samples(&mut writer, &output)?;
         writer.flush()?;
     }
 
     validate_complete_input(&carry)?;
-    for sample in resampler.finish() {
-        writer.write_all(&sample.to_le_bytes())?;
-    }
+    let final_output = resampler.finish();
+    write_samples(&mut writer, &final_output)?;
     writer.flush()?;
     Ok(())
 }
@@ -107,6 +118,22 @@ mod tests {
         assert_eq!(decoded, expected.to_vec());
         assert!(carry.is_empty());
         assert!(validate_complete_input(&carry).is_ok());
+    }
+
+    #[test]
+    fn batches_samples_as_little_endian_float_bytes() {
+        let samples = [0.25_f32, -0.5_f32, 1.0_f32];
+        let mut output = Vec::new();
+        write_samples(&mut output, &samples).unwrap();
+        let expected: Vec<u8> = samples
+            .iter()
+            .flat_map(|sample| sample.to_le_bytes())
+            .collect();
+        assert_eq!(output, expected);
+
+        let mut empty_output = Vec::new();
+        write_samples(&mut empty_output, &[]).unwrap();
+        assert!(empty_output.is_empty());
     }
 
     #[test]
