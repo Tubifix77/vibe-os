@@ -12,6 +12,7 @@ import math
 import operator
 import os
 import re
+import sys
 import time
 from collections import deque
 
@@ -374,6 +375,8 @@ def record_chunk(duration):
     if not math.isfinite(frame_count):
         raise ValueError("recording duration is too large")
     remaining = int(math.floor(frame_count + 0.5 + 1.0e-12))
+    if remaining > sys.maxsize:
+        raise ValueError("recording duration is too large")
     if remaining == 0:
         return np.zeros(0, dtype=np.float32)
 
