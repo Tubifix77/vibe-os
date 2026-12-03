@@ -39,6 +39,7 @@ _pending_command_audio = None
 _audio_overflow_warning_emitted = False
 _vad = None
 _vad_initialized = False
+_vad_failed_instance = None
 _vad_warning_emitted = False
 _last_metrics = {}
 _rust_resampler = None
@@ -174,6 +175,8 @@ def _get_vad():
         _last_metrics["vad_backend"] = "webrtcvad" if _vad is not None else "amplitude"
         return _vad
     _vad_initialized = True
+    global _vad_failed_instance
+    _vad_failed_instance = None
 
     enabled = os.environ.get("VIBEOS_VAD", "").strip().lower()
     if enabled not in ("webrtc", "webrtcvad", "1", "true", "yes"):
@@ -210,8 +213,8 @@ def _get_vad():
 
 def _is_speech(audio, vad=None):
     """Classify a 100 ms frame using WebRTC VAD or the legacy level threshold."""
-    global _vad, _vad_initialized, _vad_warning_emitted
-    if vad is None:
+    global _vad, _vad_initialized, _vad_failed_instance, _vad_warning_emitted
+    if vad is None or vad is _vad_failed_instance:
         return _peak(audio) >= SILENCE_THRESHOLD
 
     pcm = np.clip(np.rint(audio * 32767.0), -32768, 32767).astype(np.int16)
@@ -227,6 +230,7 @@ def _is_speech(audio, vad=None):
         # this process and preserve the original amplitude-threshold fallback.
         _vad = None
         _vad_initialized = True
+        _vad_failed_instance = vad
         _last_metrics["vad_backend"] = "amplitude"
         if not _vad_warning_emitted:
             print(
