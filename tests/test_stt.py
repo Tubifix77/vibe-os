@@ -297,7 +297,11 @@ class WakePhraseCarryOverTests(unittest.TestCase):
 
     def test_webrtc_vad_runtime_failure_falls_back_to_amplitude(self):
         class BrokenVad:
+            def __init__(self):
+                self.calls = 0
+
             def is_speech(self, _frame, _sample_rate):
+                self.calls += 1
                 raise RuntimeError("decoder failed")
 
         old_vad, old_initialized, old_warning = (
@@ -306,15 +310,17 @@ class WakePhraseCarryOverTests(unittest.TestCase):
             stt._vad_warning_emitted,
         )
         try:
-            stt._vad = BrokenVad()
+            broken_vad = BrokenVad()
+            stt._vad = broken_vad
             stt._vad_initialized = True
             stt._vad_warning_emitted = False
             stt._reset_metrics("test")
             loud = np.full(1600, 0.03, dtype=np.float32)
             quiet = np.full(1600, 0.01, dtype=np.float32)
 
-            self.assertTrue(stt._is_speech(loud, stt._vad))
-            self.assertFalse(stt._is_speech(quiet, stt._vad))
+            self.assertTrue(stt._is_speech(loud, broken_vad))
+            self.assertFalse(stt._is_speech(quiet, broken_vad))
+            self.assertEqual(broken_vad.calls, 1)
             self.assertIsNone(stt._vad)
             self.assertEqual(stt.get_last_metrics()["vad_backend"], "amplitude")
             self.assertTrue(stt._vad_warning_emitted)
