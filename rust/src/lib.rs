@@ -443,8 +443,9 @@ mod tests {
     fn segmenter_sanitizes_corrupt_samples_in_captured_audio() {
         let mut segmenter = SpeechSegmenter::new(2, 1, 1, 4, 0.02).unwrap();
         assert!(segmenter.push_frame(&[f32::NAN, f32::INFINITY]).unwrap().is_none());
-        let captured = segmenter.push_frame(&[0.1, 0.1]).unwrap().unwrap();
-        assert_eq!(captured, vec![0.0, 0.0, 0.1, 0.1]);
+        assert!(segmenter.push_frame(&[0.1, 0.1]).unwrap().is_none());
+        let captured = segmenter.push_frame(&[0.0, 0.0]).unwrap().unwrap();
+        assert_eq!(captured, vec![0.0, 0.0, 0.1, 0.1, 0.0, 0.0]);
     }
 
     #[test]
