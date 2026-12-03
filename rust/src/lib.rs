@@ -310,6 +310,24 @@ mod tests {
         assert!((output.len() as i64 - 16_000).abs() <= 1);
     }
 
+
+    #[test]
+    fn resampler_preserves_duration_across_supported_input_rates() {
+        for rate in [8_000_u32, 16_000, 48_000, 96_000, 192_000] {
+            let input_count = (rate / 4) as usize;
+            let input = sine_wave(rate, 440.0, 0.25);
+            assert_eq!(input.len(), input_count);
+            let mut resampler = StreamingResampler::new(rate, 16_000).unwrap();
+            let mut output = Vec::new();
+            for chunk in input.chunks(113) {
+                output.extend(resampler.push(chunk));
+            }
+            output.extend(resampler.finish());
+            assert_eq!(output.len(), 4_000, "unexpected duration at {rate} Hz");
+            assert!(output.iter().all(|sample| sample.is_finite()));
+        }
+    }
+
     #[test]
     fn one_hundred_ms_microphone_frame_produces_one_hundred_ms_at_16khz() {
         let input = sine_wave(44_100, 440.0, 0.1);
