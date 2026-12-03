@@ -142,10 +142,14 @@ class VoiceBenchmarkTests(unittest.TestCase):
                 "wake_wait_seconds": 3.0,
                 "wake_endpoint_delay_seconds": 0.6,
                 "command_endpoint_delay_seconds": 1.5,
+                "wake_capture_stop_reason": "silence",
+                "command_capture_stop_reason": "max_duration",
             },
             {
                 "interaction_elapsed_seconds": 6.0,
                 "wake_wait_seconds": 5.0,
+                "wake_capture_stop_reason": "max_duration",
+                "command_capture_stop_reason": "no_speech",
             },
         ]
 
@@ -159,7 +163,13 @@ class VoiceBenchmarkTests(unittest.TestCase):
         self.assertEqual(summary["metrics"]["wake_wait_seconds"]["median"], 3.0)
         self.assertEqual(summary["metrics"]["wake_endpoint_delay_seconds"]["median"], 0.6)
         self.assertEqual(summary["metrics"]["command_endpoint_delay_seconds"]["median"], 1.5)
-        self.assertEqual(summary["stop_reasons"], {"wake": {"silence": 3}, "command": {"silence": 3}})
+        self.assertEqual(
+            summary["stop_reasons"],
+            {
+                "wake": {"max_duration": 1, "silence": 2},
+                "command": {"max_duration": 1, "no_speech": 1, "silence": 1},
+            },
+        )
 
     def test_summary_handles_no_results(self):
         self.assertEqual(
