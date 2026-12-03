@@ -40,7 +40,7 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         stt._pending_command_audio = pending_audio
         with patch.object(stt, "_get_cmd_model", return_value=model), patch.object(
             stt, "record_until_silence"
-        ) as record, patch.object(stt, "transcribe", return_value="open the browser") as decode:
+        ) as record, patch.object(stt, "transcribe", return_value="Computer, open the browser") as decode:
             self.assertEqual(stt.listen_command(), "open the browser")
         record.assert_not_called()
         decode.assert_called_once_with(pending_audio, model)
