@@ -200,6 +200,7 @@ def summarize_interactions(results):
         "python_rss_mib_at_end",
         "sidecar_rss_mib_at_end",
         "wake_wait_seconds",
+        "wake_endpoint_delay_seconds",
         "porcupine_init_seconds",
         "porcupine_cpu_seconds",
         "wake_inference_seconds",
