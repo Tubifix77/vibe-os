@@ -264,6 +264,8 @@ def main():
         "platform": platform.platform(),
         "requested_audio_backend": os.environ.get("VIBEOS_AUDIO_BACKEND", "scipy"),
         "requested_vad_backend": os.environ.get("VIBEOS_VAD", "amplitude"),
+        "stt_device": stt._stt_runtime_options()["device"],
+        "stt_compute_type": stt._stt_runtime_options()["compute_type"],
         "porcupine_configured": bool(os.environ.get("PICOVOICE_ACCESS_KEY", "").strip()),
         "sample_count": count,
         "commands_redacted": args.redact_commands,
