@@ -217,7 +217,7 @@ class WakePhraseCarryOverTests(unittest.TestCase):
                 )
 
     def test_porcupine_releases_engine_when_frame_length_is_invalid(self):
-        for frame_length in (0, -1, 512.5, True):
+        for frame_length in (0, -1, 512.0, 512.5, True):
             with self.subTest(frame_length=frame_length):
                 engine = SimpleNamespace(
                     sample_rate=stt.RATE,
