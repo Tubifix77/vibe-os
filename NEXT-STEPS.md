@@ -43,27 +43,26 @@ Keep the voice engine as a separate input layer. The agent should continue recei
 
 ## Recommended changes
 
-### 1. Replace Whisper-based wake-word detection
+### 1. Dedicated local wake-word detection
 
-Prefer a dedicated on-device wake-word engine over repeatedly transcribing speech candidates with Whisper Tiny. The first optional integration is **Picovoice Porcupine**, which ships a built-in "Computer" keyword and runs detection locally.
+The optional **Picovoice Porcupine** backend is implemented for its built-in "Computer" keyword. It requires the `pvporcupine` package and a Picovoice AccessKey supplied through `PICOVOICE_ACCESS_KEY`; inference runs on-device. See the [official Python quick start](https://picovoice.ai/docs/quick-start/porcupine-python/) and [Porcupine overview](https://picovoice.ai/docs/porcupine/).
 
-- Start with a supported pre-trained wake-word model if it fits the desired activation phrase.
-- Verify whether "Computer" is available as a suitable model; if not, evaluate training/custom-model options or another wake-word engine.
-- Porcupine's built-in "Computer" keyword is integrated as an optional backend. It requires the `pvporcupine` package and a Picovoice AccessKey supplied through `PICOVOICE_ACCESS_KEY`; the inference itself runs on-device. See the [official Python quick start](https://picovoice.ai/docs/quick-start/porcupine-python/) and [Porcupine overview](https://picovoice.ai/docs/porcupine/).
 - If the key is absent, the package is missing, or initialization fails, VibeOS automatically falls back to the existing Whisper Tiny wake detector. No key is hard-coded or committed.
-- A community "Computer" openWakeWord model is also listed at [openWakeWord's model library](https://openwakeword.com/library/2333), but its published benchmark reports 55.6% recall and 6.37 false activations per hour at threshold 0.5. Do not adopt it as-is; that miss/false-trigger rate is not a good replacement for the current wake path.
-- Keep wake detection independent of the command transcription model.
-- Expose Porcupine sensitivity through `PICOVOICE_SENSITIVITY` (0.0–1.0, default 0.5) so it can be tuned during microphone testing.
+- The Whisper Tiny fallback is speech-gated, so it is not run continuously on silence.
+- A community "Computer" openWakeWord model is also listed at [openWakeWord's model library](https://openwakeword.com/library/2333), but its published benchmark reports 55.6% recall and 6.37 false activations per hour at threshold 0.5. It is not adopted because that miss/false-trigger rate is not a suitable default.
+- Wake detection remains separate from command transcription, which uses the existing Whisper Base model.
+- Porcupine sensitivity is configurable through `PICOVOICE_SENSITIVITY` (0.0–1.0, default 0.5) and must be tuned with the actual microphone.
 
-### 2. Add voice activity detection
+### 2. Speech segmentation and voice activity detection
 
-Use optional **WebRTC VAD** to detect when the user starts and finishes speaking.
+Optional **WebRTC VAD** is implemented for speech start/end detection.
 
-- Added optional WebRTC VAD using 20 ms, 16 kHz PCM frames with configurable aggressiveness. It is enabled explicitly with `VIBEOS_VAD=webrtcvad` and falls back to the original amplitude threshold when disabled or unavailable.
-- Capture audio in short frames and preserve a pre-roll buffer so the first syllable is not clipped.
-- Use VAD to determine command boundaries instead of relying only on a fixed silence threshold.
-- Keep a configurable maximum command duration and a sensible end-of-speech silence window.
-- Handle background noise and microphone-level differences.
+- It processes 20 ms, 16 kHz PCM frames with configurable aggressiveness.
+- Enable explicitly with `VIBEOS_VAD=webrtcvad`; set `VIBEOS_VAD_AGGRESSIVENESS` from 0 to 3.
+- When disabled or unavailable, the original `SILENCE_THRESHOLD=0.02` amplitude gate remains the fallback.
+- Capture uses short frames and a pre-roll buffer to avoid clipping the first syllable.
+- The existing 0.6-second wake endpoint, 1.5-second command silence, and 15-second command cap remain intact.
+- VAD aggressiveness and microphone-level behaviour still need real-device validation.
 
 ### 3. Improve command transcription
 
