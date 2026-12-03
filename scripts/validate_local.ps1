@@ -23,14 +23,18 @@ function Invoke-Check {
     } else { Write-Host "PASSED: $Name" -ForegroundColor Green }
 }
 function Invoke-PythonRegression {
-    param([string]$Name)
+    param(
+        [string]$Name,
+        [string]$Python,
+        [string[]]$PythonArgs
+    )
     $savedEnvironment = @{}
     foreach ($environmentName in $script:voiceEnvironmentNames) {
         $savedEnvironment[$environmentName] = [Environment]::GetEnvironmentVariable($environmentName, 'Process')
         Remove-Item "Env:$environmentName" -ErrorAction SilentlyContinue
     }
     try {
-        Invoke-Check $Name { & $script:python @script:pythonArgs -m pytest -q }
+        Invoke-Check $Name { & $Python @PythonArgs -m pytest -q }
     } finally {
         foreach ($environmentName in $script:voiceEnvironmentNames) {
             [Environment]::SetEnvironmentVariable(
@@ -55,12 +59,12 @@ Invoke-Check 'Python 3.11 or newer' {
 }
 if ($failed) { Write-Error 'Python 3.11 or newer is required.'; exit 2 }
 Invoke-Check 'Python syntax compilation' { & $python @pythonArgs -m compileall -q vibe_os tests scripts }
-Invoke-PythonRegression 'Python regression tests with all optional voice backends disabled'
+Invoke-PythonRegression -Name 'Python regression tests with all optional voice backends disabled' -Python $python -PythonArgs $pythonArgs
 if (-not $SkipRust) {
     Invoke-Check 'Format Rust sources' { cargo fmt --manifest-path rust/Cargo.toml }
     Invoke-Check 'Rust unit tests' { cargo test --manifest-path rust/Cargo.toml }
     Invoke-Check 'Rust release build' { cargo build --release --manifest-path rust/Cargo.toml }
-    Invoke-PythonRegression 'Python regression tests with Rust binary present and all optional voice backends disabled'
+    Invoke-PythonRegression -Name 'Python regression tests with Rust binary present and all optional voice backends disabled' -Python $python -PythonArgs $pythonArgs
     Invoke-Check 'Rust sidecar and Python adapter protocol integration' { & $python @pythonArgs scripts/test_rust_sidecar.py }
 }
 if ($failed) { Write-Host "`nOne or more checks failed. Keep the output and fix the first failure." -ForegroundColor Red; exit 1 }
