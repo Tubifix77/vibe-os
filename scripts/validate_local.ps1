@@ -18,9 +18,19 @@ $voiceEnvironmentNames = @(
 function Invoke-Check {
     param([string]$Name, [scriptblock]$Command)
     Write-Host "`n=== $Name ===" -ForegroundColor Cyan
-    & $Command
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "FAILED: $Name (exit $LASTEXITCODE)" -ForegroundColor Red
+    # Avoid accidentally reusing a native command's exit code from an earlier
+    # check when this check itself invokes only PowerShell cmdlets.
+    $global:LASTEXITCODE = 0
+    try {
+        & $Command
+        $exitCode = $LASTEXITCODE
+    } catch {
+        Write-Host "FAILED: $Name ($($_.Exception.Message))" -ForegroundColor Red
+        $script:failed = $true
+        return
+    }
+    if ($exitCode -ne 0) {
+        Write-Host "FAILED: $Name (exit $exitCode)" -ForegroundColor Red
         $script:failed = $true
     } else { Write-Host "PASSED: $Name" -ForegroundColor Green }
 }
@@ -74,7 +84,7 @@ Invoke-Check 'Toolchain versions' {
 Invoke-Check 'Python syntax compilation' { & $python @pythonArgs -m compileall -q vibe_os tests scripts }
 Invoke-PythonRegression -Name 'Python regression tests with all optional voice backends disabled' -Python $python -PythonArgs $pythonArgs
 if (-not $SkipRust) {
-    Invoke-Check 'Format Rust sources' { cargo fmt --manifest-path rust/Cargo.toml }
+    Invoke-Check 'Format Rust sources' { cargo fmt --manifest-path rust/Cargo.toml -- --check }
     Invoke-Check 'Rust unit tests' { cargo test --manifest-path rust/Cargo.toml }
     Invoke-Check 'Rust release build' { cargo build --release --manifest-path rust/Cargo.toml }
     Invoke-PythonRegression -Name 'Python regression tests with Rust binary present and all optional voice backends disabled' -Python $python -PythonArgs $pythonArgs
