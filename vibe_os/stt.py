@@ -396,10 +396,10 @@ def _wait_for_wake_porcupine(engine):
                 while audio_buffer.size >= engine.frame_length:
                     pcm_frame = audio_buffer[:engine.frame_length]
                     audio_buffer = audio_buffer[engine.frame_length:]
-                    process_started = time.process_time()
+                    process_started = time.thread_time()
                     keyword_index = engine.process(pcm_frame.tolist())
                     _last_metrics["wake_engine_cpu_seconds"] += (
-                        time.process_time() - process_started
+                        time.thread_time() - process_started
                     )
                     if keyword_index >= 0:
                         detected = True
