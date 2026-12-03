@@ -190,8 +190,8 @@ def run_invalid_input_checks():
             timeout=10,
             check=False,
         )
-        if invalid_rate.returncode != 2:
-            raise RuntimeError(f"invalid input rate {rate!r} was not rejected")
+        if invalid_rate.returncode != 2 or not invalid_rate.stderr:
+            raise RuntimeError(f"invalid input rate {rate!r} was not rejected clearly")
 
 
     for arguments in (
@@ -207,9 +207,9 @@ def run_invalid_input_checks():
             timeout=10,
             check=False,
         )
-        if invalid_arguments.returncode != 2:
+        if invalid_arguments.returncode != 2 or not invalid_arguments.stderr:
             raise RuntimeError(
-                f"invalid CLI arguments {arguments!r} were not rejected"
+                f"invalid CLI arguments {arguments!r} were not rejected clearly"
             )
 
 
