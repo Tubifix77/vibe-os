@@ -165,6 +165,16 @@ class RustAudioAdapterTests(unittest.TestCase):
 
         converter.close()
 
+    @patch("vibe_os.rust_audio.atexit.register")
+    @patch(
+        "vibe_os.rust_audio.subprocess.Popen",
+        side_effect=OSError("sidecar could not be started"),
+    )
+    @patch("vibe_os.rust_audio.Path.is_file", return_value=True)
+    def test_reports_sidecar_startup_failure(self, _is_file, _popen, _register):
+        with self.assertRaisesRegex(OSError, "could not be started"):
+            RustAudioResampler(44_100)
+
     @patch("vibe_os.rust_audio.Path.is_file", return_value=False)
     def test_reports_missing_executable(self, _is_file):
         with self.assertRaises(FileNotFoundError):
