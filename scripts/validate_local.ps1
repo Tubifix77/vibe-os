@@ -5,6 +5,14 @@ param([switch]$SkipRust)
 $ErrorActionPreference = 'Continue'
 $failed = $false
 $rustUnavailable = $false
+$voiceEnvironmentNames = @(
+    'VIBEOS_AUDIO_BACKEND',
+    'VIBEOS_AUDIO_EXECUTABLE',
+    'VIBEOS_VAD',
+    'VIBEOS_VAD_AGGRESSIVENESS',
+    'PICOVOICE_ACCESS_KEY',
+    'PICOVOICE_SENSITIVITY'
+)
 function Invoke-Check {
     param([string]$Name, [scriptblock]$Command)
     Write-Host "`n=== $Name ===" -ForegroundColor Cyan
@@ -13,6 +21,25 @@ function Invoke-Check {
         Write-Host "FAILED: $Name (exit $LASTEXITCODE)" -ForegroundColor Red
         $script:failed = $true
     } else { Write-Host "PASSED: $Name" -ForegroundColor Green }
+}
+function Invoke-PythonRegression {
+    param([string]$Name)
+    $savedEnvironment = @{}
+    foreach ($environmentName in $script:voiceEnvironmentNames) {
+        $savedEnvironment[$environmentName] = [Environment]::GetEnvironmentVariable($environmentName, 'Process')
+        Remove-Item "Env:$environmentName" -ErrorAction SilentlyContinue
+    }
+    try {
+        Invoke-Check $Name { & $script:python @script:pythonArgs -m pytest -q }
+    } finally {
+        foreach ($environmentName in $script:voiceEnvironmentNames) {
+            [Environment]::SetEnvironmentVariable(
+                $environmentName,
+                $savedEnvironment[$environmentName],
+                'Process'
+            )
+        }
+    }
 }
 $python = $null
 if (Get-Command py -ErrorAction SilentlyContinue) { $python = 'py'; $pythonArgs = @('-3') }
@@ -24,36 +51,12 @@ if (-not $SkipRust -and -not (Get-Command cargo -ErrorAction SilentlyContinue)) 
     $rustUnavailable = $true
 }
 Invoke-Check 'Python syntax compilation' { & $python @pythonArgs -m compileall -q vibe_os tests scripts }
-$originalAudioBackend = [Environment]::GetEnvironmentVariable('VIBEOS_AUDIO_BACKEND', 'Process')
-try {
-    Remove-Item Env:VIBEOS_AUDIO_BACKEND -ErrorAction SilentlyContinue
-    Invoke-Check 'Python regression tests with SciPy default' {
-        & $python @pythonArgs -m pytest -q
-    }
-} finally {
-    if ($null -eq $originalAudioBackend) {
-        Remove-Item Env:VIBEOS_AUDIO_BACKEND -ErrorAction SilentlyContinue
-    } else {
-        $env:VIBEOS_AUDIO_BACKEND = $originalAudioBackend
-    }
-}
+Invoke-PythonRegression 'Python regression tests with all optional voice backends disabled'
 if (-not $SkipRust) {
     Invoke-Check 'Format Rust sources' { cargo fmt --manifest-path rust/Cargo.toml }
     Invoke-Check 'Rust unit tests' { cargo test --manifest-path rust/Cargo.toml }
     Invoke-Check 'Rust release build' { cargo build --release --manifest-path rust/Cargo.toml }
-    $originalAudioBackend = [Environment]::GetEnvironmentVariable('VIBEOS_AUDIO_BACKEND', 'Process')
-    try {
-        Remove-Item Env:VIBEOS_AUDIO_BACKEND -ErrorAction SilentlyContinue
-        Invoke-Check 'Python regression tests with Rust binary present and SciPy default' {
-            & $python @pythonArgs -m pytest -q
-        }
-    } finally {
-        if ($null -eq $originalAudioBackend) {
-            Remove-Item Env:VIBEOS_AUDIO_BACKEND -ErrorAction SilentlyContinue
-        } else {
-            $env:VIBEOS_AUDIO_BACKEND = $originalAudioBackend
-        }
-    }
+    Invoke-PythonRegression 'Python regression tests with Rust binary present and all optional voice backends disabled'
     Invoke-Check 'Rust sidecar and Python adapter protocol integration' { & $python @pythonArgs scripts/test_rust_sidecar.py }
 }
 if ($failed) { Write-Host "`nOne or more checks failed. Keep the output and fix the first failure." -ForegroundColor Red; exit 1 }
