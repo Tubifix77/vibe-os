@@ -113,6 +113,7 @@ impl StreamingResampler {
     pub fn input_rate(&self) -> u32 { self.input_rate }
     pub fn output_rate(&self) -> u32 { self.output_rate }
 
+    #[inline]
     fn sample_at(&self, absolute_index: i64) -> f64 {
         if absolute_index < 0 { return 0.0; }
         let relative = absolute_index - self.base_index;
@@ -126,8 +127,7 @@ impl StreamingResampler {
             let numerator = self.next_output as u128 * self.input_rate as u128;
             let denominator = self.output_rate as u128;
             let center = (numerator / denominator) as i64;
-            let phase = ((self.next_output as u128 * self.input_rate as u128)
-                % self.output_rate as u128) as usize;
+            let phase = (numerator % denominator) as usize;
 
             // Causal FIR: center the kernel radius samples behind the current
             // input position. The precomputed phase kernel keeps this suitable
