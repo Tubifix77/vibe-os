@@ -139,6 +139,7 @@ class RustAudioAdapterTests(unittest.TestCase):
             self.assertFalse(converter.closed)
         self.assertTrue(converter.closed)
         self.assertTrue(process.waited)
+        self.assertTrue(process.stdout.closed)
         with self.assertRaises(RuntimeError):
             converter.__enter__()
 
