@@ -1,0 +1,10 @@
+# Host-side runtime dependencies for VibeOS.
+# Install with: python -m pip install -r requirements.txt
+llm-sandbox[docker]
+requests
+piper-tts
+sounddevice
+soundfile
+numpy
+scipy
+faster-whisper
