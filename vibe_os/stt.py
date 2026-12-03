@@ -19,7 +19,7 @@ from collections import deque
 import numpy as np
 import sounddevice as sd
 from faster_whisper import WhisperModel
-from scipy.signal import resample_poly
+from scipy.signal import firwin, resample_poly
 
 RATE = 16000
 MIC_RATE = 44100
@@ -33,6 +33,13 @@ MAX_LISTEN = 15  # max seconds for command
 FRAME_SECONDS = 0.1
 WAKE_SILENCE = 0.6
 PRE_ROLL_FRAMES = 3
+
+# Match scipy.signal.resample_poly's default 44.1 kHz -> 16 kHz Kaiser FIR.
+# Supplying the cached float32 coefficients avoids redesigning an 8,821-tap
+# filter on every 100 ms microphone frame without changing the filter response.
+_SCIPY_RESAMPLE_FILTER = firwin(
+    2 * 10 * 441 + 1, 1 / 441, window=("kaiser", 5.0)
+).astype(np.float32)
 
 _wake_model = None
 _cmd_model = None
@@ -345,7 +352,9 @@ def _read_frame(stream):
                     flush=True,
                 )
                 _rust_warning_emitted = True
-    converted = resample_poly(mono, 160, 441).astype(np.float32, copy=False)
+    converted = resample_poly(
+        mono, 160, 441, window=_SCIPY_RESAMPLE_FILTER.copy()
+    ).astype(np.float32, copy=False)
     _last_metrics["audio_backend"] = "scipy"
     _last_metrics["resampling_seconds"] = (
         _last_metrics.get("resampling_seconds", 0.0)
