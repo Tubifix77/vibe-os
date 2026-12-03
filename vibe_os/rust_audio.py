@@ -87,6 +87,15 @@ class RustAudioResampler:
             remaining -= len(chunk)
         return b"".join(chunks)
 
+    def __enter__(self):
+        if self.closed:
+            raise RuntimeError("Rust audio process is already closed")
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.close()
+        return False
+
     def close(self):
         if self.closed:
             return
