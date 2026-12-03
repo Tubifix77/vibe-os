@@ -28,17 +28,21 @@ The key design insight: instead of forcing the LLM into a rigid tool-call format
 ## Architecture
 
 ```
-Windows Host
-├── main.py          # Entry point, mode selection
-├── agent.py         # Agent loop (prompt → LLM → parse → execute → speak)
-├── parser.py        # Natural format parser (bash fences → commands, language fences → file writes)
-├── sandbox.py       # Docker container management
-├── llm_client.py    # Ollama API wrapper
-├── tts.py           # Piper TTS output
-├── stt.py           # Whisper STT input + wake word
-├── tools.py         # Tool registry and execution
-├── config.py        # Settings
-└── logger.py        # Logging
+Repository
+├── vibe_os/
+│   ├── main.py          # Entry point, mode selection
+│   ├── agent.py         # Agent loop (prompt → LLM → parse → execute → speak)
+│   ├── parser.py        # Natural format parser
+│   ├── sandbox.py       # Docker container management
+│   ├── llm_client.py    # Ollama API wrapper
+│   ├── tts.py           # Piper TTS output
+│   ├── stt.py           # Whisper STT input + wake phrase
+│   ├── tools.py         # Tool registry and execution
+│   ├── config.py        # Settings
+│   └── logger.py        # Logging
+├── legacy/vibe_os/      # Original Python reference snapshot
+├── tests/               # Automated regression tests
+└── requirements*.txt    # Runtime and development dependencies
     ↓
 Docker Container (disposable)
 └── Debian trixie — commands execute here via base64-encoded bash
