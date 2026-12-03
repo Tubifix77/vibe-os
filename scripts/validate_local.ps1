@@ -50,6 +50,9 @@ if (-not $SkipRust -and -not (Get-Command cargo -ErrorAction SilentlyContinue)) 
     $SkipRust = $true
     $rustUnavailable = $true
 }
+Invoke-Check 'Python 3.11 or newer' {
+    & $python @pythonArgs -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)"
+}
 Invoke-Check 'Python syntax compilation' { & $python @pythonArgs -m compileall -q vibe_os tests scripts }
 Invoke-PythonRegression 'Python regression tests with all optional voice backends disabled'
 if (-not $SkipRust) {
