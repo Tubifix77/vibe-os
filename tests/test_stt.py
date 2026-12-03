@@ -296,6 +296,31 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         stt._rust_resampler = None
         stt._rust_backend_disabled = False
 
+    def test_audio_frame_sanitizes_samples_before_optional_rust_backend(self):
+        class FakeStream:
+            def read(self, frames):
+                samples = np.zeros((frames, 1), dtype=np.float32)
+                samples[:5, 0] = [np.nan, np.inf, -np.inf, 3.0, -3.0]
+                return samples, False
+
+        class FakeResampler:
+            def convert(self, samples):
+                self.received = samples.copy()
+                return np.zeros(1600, dtype=np.float32)
+
+        fake = FakeResampler()
+        stt._rust_resampler = None
+        stt._rust_backend_disabled = False
+        with patch.dict(stt.os.environ, {"VIBEOS_AUDIO_BACKEND": "rust"}), patch(
+            "vibe_os.rust_audio.create_resampler", return_value=fake
+        ):
+            stt._read_frame(FakeStream())
+
+        self.assertTrue(np.all(np.isfinite(fake.received)))
+        np.testing.assert_array_equal(fake.received[:5], [0.0, 1.0, -1.0, 1.0, -1.0])
+        stt._rust_resampler = None
+        stt._rust_backend_disabled = False
+
     def test_audio_frame_falls_back_to_scipy_if_rust_backend_is_unavailable(self):
         class FakeStream:
             def read(self, frames):
