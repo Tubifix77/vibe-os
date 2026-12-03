@@ -41,6 +41,15 @@ def positive_int(value):
     return parsed
 
 
+def system_memory_total_mb():
+    if psutil is None:
+        return None
+    try:
+        return psutil.virtual_memory().total / (1024 * 1024)
+    except Exception:
+        return None
+
+
 def collect_hardware_metadata():
     """Collect non-sensitive hardware and default input-device details."""
     metadata = {
@@ -237,11 +246,7 @@ def main():
         "commands_redacted": args.redact_commands,
         "sidecar_cpu_measurement_available": psutil is not None,
         "memory_measurement_available": psutil is not None,
-        "system_memory_total_mb": (
-            psutil.virtual_memory().total / (1024 * 1024)
-            if psutil is not None
-            else None
-        ),
+        "system_memory_total_mb": system_memory_total_mb(),
         "timing_semantics": (
             "interaction_elapsed_seconds includes idle time waiting for the wake phrase "
             "and time spent speaking; interaction_python_cpu_seconds measures Python "
