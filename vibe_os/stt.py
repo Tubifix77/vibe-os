@@ -103,8 +103,13 @@ def _get_porcupine():
             )
             return None
         try:
-            frame_length = int(engine.frame_length)
-            if frame_length <= 0 or frame_length != engine.frame_length:
+            raw_frame_length = engine.frame_length
+            frame_length = int(raw_frame_length)
+            if (
+                isinstance(raw_frame_length, bool)
+                or frame_length <= 0
+                or frame_length != raw_frame_length
+            ):
                 raise ValueError("invalid Porcupine frame length")
         except (AttributeError, TypeError, ValueError, OverflowError):
             engine.delete()
