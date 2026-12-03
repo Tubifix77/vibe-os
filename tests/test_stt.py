@@ -336,6 +336,30 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         rust_create.assert_not_called()
         self.assertEqual(stt.get_last_metrics()["audio_backend"], "scipy")
 
+    def test_audio_frame_sanitizes_non_finite_and_out_of_range_samples(self):
+        class FakeStream:
+            def read(self, frames):
+                samples = np.zeros((frames, 1), dtype=np.float32)
+                samples[0, 0] = np.nan
+                samples[1, 0] = np.inf
+                samples[2, 0] = -np.inf
+                samples[3, 0] = 4.0
+                samples[4, 0] = -4.0
+                return samples, False
+
+        captured = {}
+
+        def fake_resample(samples, up, down):
+            captured["samples"] = samples.copy()
+            return np.zeros(1600, dtype=np.float32)
+
+        with patch.object(stt, "resample_poly", side_effect=fake_resample):
+            stt._read_frame(FakeStream())
+
+        source = captured["samples"]
+        self.assertTrue(np.all(np.isfinite(source)))
+        np.testing.assert_array_equal(source[:5], [0.0, 1.0, -1.0, 1.0, -1.0])
+
     def test_audio_frame_resamples_from_44100_to_16000(self):
         class FakeStream:
             def read(self, frames):
