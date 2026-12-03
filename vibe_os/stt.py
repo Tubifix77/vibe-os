@@ -236,7 +236,12 @@ def listen_command():
         # Re-decode the full wake utterance with Base. Tiny is only the wake
         # gate and may miss command words after correctly hearing "Computer".
         inline_transcript = transcribe(pending_audio, model)
-        inline_command = _command_after_wake(inline_transcript)
+        if WAKE_WORD in inline_transcript.lower():
+            inline_command = _command_after_wake(inline_transcript)
+        else:
+            # Some recognizers omit the wake phrase from the final transcript.
+            # Tiny already confirmed it, so treat this as the command itself.
+            inline_command = inline_transcript
         if inline_command:
             return inline_command
 
