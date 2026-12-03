@@ -278,7 +278,12 @@ def _read_frame(stream):
             flush=True,
         )
         _audio_overflow_warning_emitted = True
-    raw_audio = np.asarray(audio, dtype=np.float32)
+    try:
+        raw_audio = np.asarray(audio, dtype=np.float32)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise RuntimeError(
+            "microphone returned audio that cannot be converted to float32 samples"
+        ) from exc
     if raw_audio.ndim == 1:
         mono = raw_audio
     elif raw_audio.ndim == 2 and raw_audio.shape[1] == 1:
