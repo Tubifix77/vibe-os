@@ -479,6 +479,9 @@ def wait_for_wake():
     Audio following the wake phrase is retained for Base command transcription.
     """
     global _pending_command_audio
+    # Validate explicit STT runtime overrides before allocating a wake engine
+    # or opening the microphone, so invalid settings cannot leak Porcupine.
+    _stt_runtime_options()
     wake_wait_started = time.perf_counter()
     _pending_command_audio = None
     porcupine_init_started = time.perf_counter()
