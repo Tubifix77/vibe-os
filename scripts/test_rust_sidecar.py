@@ -45,11 +45,21 @@ def run_valid_stream():
     for end in offsets:
         if start >= len(payload):
             break
-        process.stdin.write(payload[start:end])
+        view = memoryview(payload[start:end])
+        while view:
+            written = process.stdin.write(view)
+            if not written:
+                raise RuntimeError("sidecar stopped accepting input")
+            view = view[written:]
         process.stdin.flush()
         start = end
     if start < len(payload):
-        process.stdin.write(payload[start:])
+        view = memoryview(payload[start:])
+        while view:
+            written = process.stdin.write(view)
+            if not written:
+                raise RuntimeError("sidecar stopped accepting input")
+            view = view[written:]
     process.stdin.close()
     reader.join(timeout=10)
     if reader.is_alive():
