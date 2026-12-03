@@ -30,7 +30,7 @@ Install the Rust stable toolchain, then from the repository root:
 
 The tests check output duration, 100 ms live-frame output, chunk-boundary
 invariance, bounded memory, passband level, anti-alias attenuation, frame
-buffering, level measurement, and command segmentation. To mirror the current
+buffering, level measurement, and command segmentation including its maximum-duration cap. To mirror the current
 Python capture defaults at 16 kHz, construct the segmenter with frame size 1600,
 pre-roll 3 frames, silence limit 15 frames, maximum 150 frames, and threshold
 0.02.
