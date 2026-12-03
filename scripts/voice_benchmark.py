@@ -19,14 +19,54 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from vibe_os import stt
 from vibe_os.stt import get_last_metrics, listen_command, wait_for_wake
+
+
+def positive_int(value):
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("count must be a positive integer") from exc
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("count must be a positive integer")
+    return parsed
+
+
+def collect_hardware_metadata():
+    """Collect non-sensitive hardware and default input-device details."""
+    metadata = {
+        "machine": platform.machine(),
+        "processor": platform.processor() or None,
+        "logical_cpu_count": os.cpu_count(),
+        "microphone": None,
+    }
+    try:
+        device = stt.sd.query_devices(kind="input")
+        microphone = {
+            "name": device.get("name"),
+            "host_api": None,
+            "max_input_channels": device.get("max_input_channels"),
+            "default_samplerate": device.get("default_samplerate"),
+        }
+        try:
+            host_apis = stt.sd.query_hostapis()
+            host_api_index = device.get("hostapi")
+            if host_api_index is not None:
+                microphone["host_api"] = host_apis[host_api_index].get("name")
+        except Exception:
+            pass
+        metadata["microphone"] = microphone
+    except Exception as exc:
+        metadata["microphone_query_error"] = type(exc).__name__
+    return metadata
 
 
 def main():
     parser = argparse.ArgumentParser(description="Benchmark VibeOS voice input.")
     parser.add_argument(
         "--count",
-        type=int,
+        type=positive_int,
         default=10,
         help="Number of wake-and-command cycles to collect (default: 10).",
     )
@@ -36,7 +76,7 @@ def main():
         help="Optional JSONL output path for the measurements.",
     )
     args = parser.parse_args()
-    count = max(1, args.count)
+    count = args.count
 
     output = None
     if args.output:
@@ -52,6 +92,7 @@ def main():
         "requested_vad_backend": os.environ.get("VIBEOS_VAD", "amplitude"),
         "porcupine_configured": bool(os.environ.get("PICOVOICE_ACCESS_KEY", "").strip()),
         "sample_count": count,
+        **collect_hardware_metadata(),
     }
     session_line = json.dumps(session, ensure_ascii=False)
     print(session_line, flush=True)
