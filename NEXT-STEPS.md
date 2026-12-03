@@ -200,13 +200,18 @@ Decide whether the long-term target is the old laptop or a newer machine. This d
 - Added speech gating so Whisper Tiny is run on detected speech candidates rather than continuously transcribing silence.
 - Replaced general-purpose resampling with `scipy.signal.resample_poly` for the fixed 44.1 kHz to 16 kHz conversion.
 - Kept the existing `Computer` wake phrase, Tiny/Base Whisper model choices, CPU int8 configuration, English transcription, 0.02 threshold, 1.5-second command silence setting, and 15-second command cap.
-- Fixed the wake-to-command hand-off: if the user says "Computer, do this" in one uninterrupted utterance, the wake listener retains that audio and the existing Base model transcribes it as the command. This avoids both losing the command and waiting for a second utterance.
-- Added unit regression tests for wake-phrase parsing, inline-audio hand-off, 44.1 kHz-to-16 kHz frame sizing, and command-capture pre-roll/silence boundaries in `tests/test_stt.py`.
+- Fixed the wake-to-command hand-off: if the user says "Computer, do this" in one uninterrupted utterance, the wake listener retains the full utterance and the existing Base model transcribes it as the command. Tiny is used only to gate wake detection; Base gets a second chance if Tiny missed command words.
+- The wake listener continues capturing after detecting "Computer" mid-utterance, rather than truncating a long inline command at its six-second wake-candidate evaluation window. It retains the existing 15-second maximum.
+- Replaced floating-point elapsed-time loops with integer frame counters so the 15-second maximum and silence boundaries do not drift by extra frames.
+- Added unit regression tests for wake-phrase parsing, inline-audio hand-off, long utterance retention, 44.1 kHz-to-16 kHz frame sizing, and command-capture pre-roll/silence boundaries in `tests/test_stt.py`.
+- Added parser regression tests in `tests/test_parser.py` and configuration-default tests in `tests/test_config.py`.
+- Added runtime and development dependency manifests, a lightweight test dependency manifest, and a GitHub Actions workflow for automated unit tests.
 - Added a one-time console warning if the audio input stream reports an overflow, so dropped microphone frames are visible during final hardware testing.
+- Added `vibe_os/__init__.py` and corrected the README launch instructions to run the entry point from the application directory.
 
 ### Validation still required
 
-These changes have been committed but have not been run against the user's actual microphone, drivers, or target hardware. Run the unit tests and then test both text mode and voice mode on the target machine. Specifically check same-utterance wake-and-command, wake phrase alone followed by a separate command, first-word clipping, background noise, and microphone overflow.
+These changes have been committed but have not been run against the user's actual microphone, drivers, or target hardware. Run the unit tests locally or review the GitHub Actions result, then test both text mode and voice mode on the target machine. Specifically check same-utterance wake-and-command, wake phrase alone followed by a separate command, first-word clipping, background noise, and microphone overflow.
 
 ### Next engineering step
 
