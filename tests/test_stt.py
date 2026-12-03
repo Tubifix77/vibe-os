@@ -483,6 +483,38 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         self.assertEqual(stream.frames, int(stt.FRAME_SECONDS * stt.MIC_RATE))
         self.assertEqual(converted.size, 1600)
 
+    def test_stt_runtime_options_preserve_cpu_int8_defaults(self):
+        with patch.dict(stt.os.environ, {}, clear=True):
+            self.assertEqual(
+                stt._stt_runtime_options(),
+                {"device": "cpu", "compute_type": "int8"},
+            )
+
+    def test_stt_runtime_options_allow_opt_in_cuda_configuration(self):
+        with patch.dict(
+            stt.os.environ,
+            {
+                "VIBEOS_STT_DEVICE": "CUDA",
+                "VIBEOS_STT_COMPUTE_TYPE": "FLOAT16",
+            },
+            clear=True,
+        ):
+            self.assertEqual(
+                stt._stt_runtime_options(),
+                {"device": "cuda", "compute_type": "float16"},
+            )
+
+    def test_stt_runtime_options_reject_unsupported_values(self):
+        for environment, message in (
+            ({"VIBEOS_STT_DEVICE": "tpu"}, "VIBEOS_STT_DEVICE"),
+            ({"VIBEOS_STT_COMPUTE_TYPE": "unknown"}, "VIBEOS_STT_COMPUTE_TYPE"),
+        ):
+            with self.subTest(environment=environment), patch.dict(
+                stt.os.environ, environment, clear=True
+            ):
+                with self.assertRaisesRegex(ValueError, message):
+                    stt._stt_runtime_options()
+
     def test_wake_model_load_time_is_recorded_only_when_model_is_created(self):
         old_model = stt._wake_model
         try:
