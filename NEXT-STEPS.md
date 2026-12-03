@@ -139,9 +139,9 @@ Measure each stage separately rather than judging only by the overall impression
 - Text mode and the existing execution/sandbox/TTS behavior remain unchanged.
 - Benchmarks document latency, recognition quality, and resource usage on the target hardware.
 
-## Open question
+## Language scope
 
-Confirm the intended recognition languages before selecting the final Whisper model and configuration: **English only, or both Danish and English?**
+The existing voice pipeline is explicitly configured for English (`language="en"`). Keep that default unchanged during this optimisation work. Danish or multilingual recognition is a separate feature decision and is not part of this implementation.
 
 ## Follow-up: Rust direction and older-hardware considerations
 
