@@ -216,6 +216,21 @@ class WakePhraseCarryOverTests(unittest.TestCase):
                     sensitivities=[0.5],
                 )
 
+    def test_porcupine_releases_engine_when_frame_length_is_invalid(self):
+        for frame_length in (0, -1, 512.5):
+            with self.subTest(frame_length=frame_length):
+                engine = SimpleNamespace(
+                    sample_rate=stt.RATE,
+                    frame_length=frame_length,
+                    delete=Mock(),
+                )
+                module = SimpleNamespace(create=Mock(return_value=engine))
+                with patch.dict(
+                    stt.os.environ, {"PICOVOICE_ACCESS_KEY": "test-key"}
+                ), patch.dict(sys.modules, {"pvporcupine": module}):
+                    self.assertIsNone(stt._get_porcupine())
+                engine.delete.assert_called_once_with()
+
     def test_porcupine_releases_engine_when_sample_rate_is_incompatible(self):
         engine = SimpleNamespace(sample_rate=8000, delete=Mock())
         module = SimpleNamespace(create=Mock(return_value=engine))
