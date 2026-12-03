@@ -8,7 +8,7 @@ Run from the repository root using `scripts/validate_local.ps1`. OpenCode should
 
 - [ ] Python syntax compilation (`compileall`)
 - [ ] Python regression suite (currently 39 tests: STT, Rust adapter, parser, configuration)
-- [ ] Rust formatting (`cargo fmt --check`)
+- [ ] Rust formatting (`cargo fmt`, as run by the local validation script)
 - [ ] Rust unit suite (currently 18 tests across the library and CLI: resampling, duration, chunk invariance, bounded history, filtering, frame buffering, level measurement, segmentation, non-finite sample handling, fragmented stdin framing, and malformed trailing input)
 - [ ] Rust release build (`cargo build --release`)
 - [ ] Confirm the Python suite still passes with the Rust executable absent (SciPy default/fallback)
