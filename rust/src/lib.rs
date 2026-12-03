@@ -127,7 +127,10 @@ impl StreamingResampler {
             let numerator = self.next_output as u128 * self.input_rate as u128;
             let denominator = self.output_rate as u128;
             let center = (numerator / denominator) as i64;
-            let phase = (numerator % denominator) as usize;
+            // The compact table is indexed by the output phase-cycle
+            // position, not by the raw numerator remainder (which can be
+            // much larger than the number of unique phases).
+            let phase = (self.next_output % self.kernel_phases.len() as u64) as usize;
 
             // Causal FIR: center the kernel radius samples behind the current
             // input position. The precomputed phase kernel keeps this suitable
@@ -364,6 +367,16 @@ mod tests {
             assert_eq!(resampler.kernel_phases.len(), expected_phases);
             assert!(resampler.kernel_phases.iter().all(|phase| phase.len() == 65));
         }
+    }
+
+    #[test]
+    fn resampler_runs_through_full_default_phase_cycle_without_panicking() {
+        let mut resampler = StreamingResampler::new(44_100, 16_000).unwrap();
+        let input = vec![0.1_f32; 44_100];
+        let output = resampler.push(&input);
+        assert_eq!(output.len(), 16_000);
+        assert!(output.iter().all(|sample| sample.is_finite()));
+        assert!(resampler.kernel_phases.iter().all(|phase| phase.len() == 65));
     }
 
     #[test]
