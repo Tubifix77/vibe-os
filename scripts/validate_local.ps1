@@ -56,6 +56,10 @@ if (-not $SkipRust -and -not (Get-Command cargo -ErrorAction SilentlyContinue)) 
     $SkipRust = $true
     $rustUnavailable = $true
 }
+if (-not $SkipRust -and -not (Get-Command rustc -ErrorAction SilentlyContinue)) {
+    Write-Error 'Cargo is present but rustc is missing. Install the complete stable Rust toolchain.'
+    exit 2
+}
 Invoke-Check 'Python 3.11 or newer' {
     & $python @pythonArgs -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)"
 }
