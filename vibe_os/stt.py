@@ -32,6 +32,7 @@ PRE_ROLL_FRAMES = 3
 _wake_model = None
 _cmd_model = None
 _pending_command_audio = None
+_audio_overflow_warning_emitted = False
 
 
 def _get_wake_model():
@@ -54,11 +55,15 @@ def _get_cmd_model():
 def _read_frame(stream):
     """Read one microphone frame and convert it to mono 16 kHz float audio."""
     frames = int(FRAME_SECONDS * MIC_RATE)
+    global _audio_overflow_warning_emitted
     audio, overflowed = stream.read(frames)
-    if overflowed:
-        # Keep the audio flowing; a dropped frame is preferable to blocking the
-        # whole voice loop while trying to recover.
-        pass
+    if overflowed and not _audio_overflow_warning_emitted:
+        # Keep the loop alive, but make dropped microphone frames visible.
+        print(
+            "Warning: microphone input overflow; some audio may have been lost.",
+            flush=True,
+        )
+        _audio_overflow_warning_emitted = True
     mono = np.asarray(audio, dtype=np.float32).reshape(-1)
     return resample_poly(mono, 160, 441).astype(np.float32, copy=False)
 
