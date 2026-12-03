@@ -158,7 +158,7 @@ The test suite mocks microphone I/O; it does not require an actual microphone. G
 For final real-device validation, follow [PHYSICAL-TEST-PLAN.md](PHYSICAL-TEST-PLAN.md). The voice-only benchmark can collect JSONL timing samples without starting the agent:
 
 ```powershell
-python -m pip install psutil  # optional: include Rust sidecar CPU and memory in benchmark results
+python -m pip install -r requirements-benchmark.txt  # optional: include Rust sidecar CPU and memory in benchmark results
 python scripts/voice_benchmark.py --count 10 --output logs/voice-benchmark.jsonl
 
 # Optional: omit recognized command text from console and JSONL output
