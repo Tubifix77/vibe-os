@@ -559,8 +559,12 @@ mod tests {
     #[test]
     fn frame_buffer_can_drain_final_incomplete_frame() {
         let mut buffer = FrameBuffer::new(4).unwrap();
-        assert_eq!(buffer.push(&[0.1, 0.2, 0.3]), Vec::<Vec<f32>>::new());
-        assert_eq!(buffer.take_pending(), vec![0.1, 0.2, 0.3]);
+        assert_eq!(
+            buffer.push(&[0.1, 0.2, 0.3, 0.4, 0.5, 0.6]),
+            vec![vec![0.1, 0.2, 0.3, 0.4]]
+        );
+        assert_eq!(buffer.pending_samples(), 2);
+        assert_eq!(buffer.take_pending(), vec![0.5, 0.6]);
         assert_eq!(buffer.pending_samples(), 0);
         assert!(buffer.take_pending().is_empty());
     }
