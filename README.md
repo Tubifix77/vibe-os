@@ -44,9 +44,23 @@ Docker Container (disposable)
 └── Debian trixie — commands execute here via base64-encoded bash
 ```
 
-## Usage
+## Installation
+
+Use Python 3.11 and install the host dependencies from the repository root:
 
 ```bash
+python -m pip install -r requirements.txt
+```
+
+You also need Docker Desktop running and Ollama serving `qwen3:8b` at `localhost:11434`. The Piper voice model files must be present in `vibe_os/voices/`.
+
+## Usage
+
+The application modules live in the `vibe_os/` directory. Run the entry point from that directory so its existing local imports resolve correctly:
+
+```bash
+cd vibe_os
+
 # Text mode
 python main.py
 
@@ -54,7 +68,16 @@ python main.py
 python main.py --voice
 ```
 
-Requires Docker Desktop running and Ollama serving qwen3:8b at localhost:11434.
+## Development and tests
+
+Install the development dependencies and run the automated tests from the repository root:
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+The test suite mocks microphone I/O; it does not require an actual microphone. GitHub Actions runs the same tests on pushes to `main` and pull requests.
 
 ## Origin
 
