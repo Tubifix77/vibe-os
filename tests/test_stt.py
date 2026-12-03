@@ -270,6 +270,41 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         self.assertTrue(stt._is_speech(loud))
         self.assertFalse(stt._is_speech(quiet))
 
+    def test_webrtc_vad_missing_optional_package_falls_back_to_amplitude(self):
+        old_vad, old_initialized = stt._vad, stt._vad_initialized
+        try:
+            stt._vad = None
+            stt._vad_initialized = False
+            with patch.dict(stt.os.environ, {"VIBEOS_VAD": "webrtcvad"}), patch.dict(
+                sys.modules, {"webrtcvad": None}
+            ):
+                self.assertIsNone(stt._get_vad())
+            self.assertTrue(stt._vad_initialized)
+            self.assertTrue(stt._is_speech(np.full(1600, 0.03, dtype=np.float32)))
+        finally:
+            stt._vad, stt._vad_initialized = old_vad, old_initialized
+
+    def test_webrtc_vad_aggressiveness_is_clamped_to_supported_range(self):
+        old_vad, old_initialized = stt._vad, stt._vad_initialized
+        try:
+            for configured, expected in (("-10", 0), ("99", 3), ("invalid", 2)):
+                with self.subTest(configured=configured):
+                    stt._vad = None
+                    stt._vad_initialized = False
+                    vad_instance = object()
+                    module = SimpleNamespace(Vad=Mock(return_value=vad_instance))
+                    with patch.dict(
+                        stt.os.environ,
+                        {
+                            "VIBEOS_VAD": "webrtcvad",
+                            "VIBEOS_VAD_AGGRESSIVENESS": configured,
+                        },
+                    ), patch.dict(sys.modules, {"webrtcvad": module}):
+                        self.assertIs(stt._get_vad(), vad_instance)
+                    module.Vad.assert_called_once_with(expected)
+        finally:
+            stt._vad, stt._vad_initialized = old_vad, old_initialized
+
     def test_audio_frame_uses_opt_in_rust_backend(self):
         class FakeStream:
             def read(self, frames):
