@@ -122,6 +122,7 @@ Only after building, opt in for a test session:
 
 ```powershell
 $env:VIBEOS_AUDIO_BACKEND = "rust"
+cd vibe_os
 python main.py --voice
 ```
 
