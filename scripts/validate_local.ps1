@@ -24,7 +24,19 @@ if (-not $SkipRust -and -not (Get-Command cargo -ErrorAction SilentlyContinue)) 
     $rustUnavailable = $true
 }
 Invoke-Check 'Python syntax compilation' { & $python @pythonArgs -m compileall -q vibe_os tests scripts }
-Invoke-Check 'Python regression tests' { & $python @pythonArgs -m pytest -q }
+$originalAudioBackend = [Environment]::GetEnvironmentVariable('VIBEOS_AUDIO_BACKEND', 'Process')
+try {
+    Remove-Item Env:VIBEOS_AUDIO_BACKEND -ErrorAction SilentlyContinue
+    Invoke-Check 'Python regression tests with SciPy default' {
+        & $python @pythonArgs -m pytest -q
+    }
+} finally {
+    if ($null -eq $originalAudioBackend) {
+        Remove-Item Env:VIBEOS_AUDIO_BACKEND -ErrorAction SilentlyContinue
+    } else {
+        $env:VIBEOS_AUDIO_BACKEND = $originalAudioBackend
+    }
+}
 if (-not $SkipRust) {
     Invoke-Check 'Format Rust sources' { cargo fmt --manifest-path rust/Cargo.toml }
     Invoke-Check 'Rust unit tests' { cargo test --manifest-path rust/Cargo.toml }
