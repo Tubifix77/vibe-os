@@ -704,6 +704,7 @@ class WakePhraseCarryOverTests(unittest.TestCase):
             float("inf"),
             float("-inf"),
             1.0e308,
+            1.0e307,
             "0.1",
             "invalid",
             None,
