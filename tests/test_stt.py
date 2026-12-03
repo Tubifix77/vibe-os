@@ -72,6 +72,17 @@ class WakePhraseCarryOverTests(unittest.TestCase):
             self.assertEqual(stt.listen_command(), "open the browser")
         record.assert_not_called()
 
+    def test_base_model_command_is_kept_if_it_omits_wake_phrase(self):
+        model = object()
+        stt._pending_command_audio = "wake-and-command-audio"
+        with patch.object(stt, "_get_cmd_model", return_value=model), patch.object(
+            stt, "record_until_silence"
+        ) as record, patch.object(
+            stt, "transcribe", return_value="open the browser"
+        ):
+            self.assertEqual(stt.listen_command(), "open the browser")
+        record.assert_not_called()
+
     def test_wake_detection_keeps_audio_after_six_second_candidate_window(self):
         quiet = np.zeros(1600, dtype=np.float32)
         speech = np.full(1600, 0.1, dtype=np.float32)
