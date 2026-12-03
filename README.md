@@ -13,7 +13,7 @@ The key design insight: instead of forcing the LLM into a rigid tool-call format
 - **Two modes:** `python main.py` (text) or `python main.py --voice` (TNG experience with wake word)
 - **Natural format parser:** LLM writes bash blocks naturally, parser reads them — no rigid tool-call schemas
 - **Sandboxed execution:** Commands run in a disposable Docker container (Debian). Kill and respawn any time.
-- **Voice I/O:** Piper TTS (lessac voice) for output, faster-whisper for input. Microphone capture uses short frames and speech gating so the wake-word model is not repeatedly run on silence; Tiny handles wake phrase candidates and Base handles commands, including commands spoken immediately after "Computer".
+- **Voice I/O:** Piper TTS (lessac voice) for output and faster-whisper for commands. Wake detection uses optional on-device Porcupine for the built-in "Computer" keyword when configured; otherwise it falls back to the existing speech-gated Whisper Tiny detector. Whisper Base transcribes commands, including commands spoken immediately after "Computer".
 - **Base64 command encoding:** Permanent fix for shell quoting issues
 - **Stateless by design:** Fresh each session. State lives in the container, not the agent.
 
@@ -58,6 +58,22 @@ python -m pip install -r requirements.txt
 
 You also need Docker Desktop running and Ollama serving `qwen3:8b` at `localhost:11434`. The Piper voice model files must be present in `vibe_os/voices/`.
 
+### Optional dedicated wake-word engine
+
+For faster, dedicated local wake-word detection, install the optional Porcupine dependency:
+
+```bash
+python -m pip install -r requirements-wakeword.txt
+```
+
+Create a free Picovoice Console account, obtain an AccessKey, and set it as the `PICOVOICE_ACCESS_KEY` environment variable before launching VibeOS. For PowerShell:
+
+```powershell
+$env:PICOVOICE_ACCESS_KEY = "your-access-key"
+```
+
+The wake-word model processes audio locally. Keep the key in your environment; never commit it to the repository. If the key is absent or Porcupine cannot initialize, VibeOS automatically uses its existing Whisper Tiny wake detector instead.
+
 ## Usage
 
 The application modules live in the `vibe_os/` directory. Run the entry point from that directory so its existing local imports resolve correctly:
@@ -95,5 +111,5 @@ MIT
 ## Development notes
 
 - The original Python implementation is preserved in `legacy/vibe_os/` as a reference snapshot.
-- The active voice input refactor is in `vibe_os/stt.py`. It keeps the existing `Computer` wake phrase, Whisper model choices, language, and command timing settings while moving microphone capture to a persistent input stream.
+- The active voice input refactor is in `vibe_os/stt.py`. It keeps the existing `Computer` wake phrase, Whisper model choices, language, and command timing settings while moving microphone capture to a persistent input stream. Porcupine is optional and requires a locally configured Picovoice AccessKey; Whisper Tiny remains the fallback.
 - Hardware validation is still required; see `NEXT-STEPS.md` for the staged Rust/audio roadmap and measurements to collect.
