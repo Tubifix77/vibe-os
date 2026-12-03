@@ -126,7 +126,14 @@ impl StreamingResampler {
     }
 
     fn produce(&mut self, final_limit: Option<u64>) -> Vec<f32> {
-        let mut output = Vec::new();
+        let input_limit = final_limit.unwrap_or(self.total_input).min(self.total_input);
+        let remaining_input = input_limit.saturating_sub(self.next_center);
+        let estimated_output = (
+            remaining_input as u128 * self.output_rate as u128
+                + self.input_rate as u128 - 1
+        ) / self.input_rate as u128;
+        let capacity = usize::try_from(estimated_output).unwrap_or(0);
+        let mut output = Vec::with_capacity(capacity);
         loop {
             let center = self.next_center as i64;
             let phase = self.phase_index;
