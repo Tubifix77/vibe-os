@@ -28,6 +28,7 @@ Install the Rust stable toolchain, then from the repository root:
     cargo fmt --manifest-path rust/Cargo.toml
     cargo test --manifest-path rust/Cargo.toml
     cargo build --release --manifest-path rust/Cargo.toml
+    python scripts/test_rust_sidecar.py
 
 The tests check output duration, 100 ms live-frame output, chunk-boundary
 invariance, bounded memory, passband level, anti-alias attenuation, frame
