@@ -13,6 +13,7 @@ the Rust backend is available only when explicitly opted in.
 - Causal FIR filtering with a fixed 32-input-sample delay (about 0.73 ms at 44.1 kHz), avoiding a wait for future microphone frames.
 - Fixed-size frame buffering.
 - Peak/RMS measurement and the existing amplitude-threshold speech gate.
+- Non-finite audio values are normalized to silence so a corrupt float cannot poison the resampled stream or captured command.
 - Pre-roll, trailing-silence, and maximum-duration command segmentation.
 - No Python, neural model, cloud, or third-party crate dependency.
 
