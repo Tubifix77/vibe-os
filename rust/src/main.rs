@@ -104,7 +104,7 @@ mod tests {
         assert_eq!(carry.len(), 3);
 
         let decoded = decode_samples(&mut carry, &bytes[3..]);
-        assert_eq!(decoded, expected);
+        assert_eq!(decoded, expected.to_vec());
         assert!(carry.is_empty());
         assert!(validate_complete_input(&carry).is_ok());
     }
