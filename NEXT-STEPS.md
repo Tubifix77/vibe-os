@@ -140,3 +140,52 @@ Measure each stage separately rather than judging only by the overall impression
 ## Open question
 
 Confirm the intended recognition languages before selecting the final Whisper model and configuration: **English only, or both Danish and English?**
+
+
+## Follow-up: Rust direction and older-hardware considerations
+
+### Context
+
+The initial voice implementation was developed before the project explored Rust and was tested on a roughly 15-year-old laptop. Poor recognition quality and slow response may therefore reflect both hardware limits and pipeline design. Treat these as separate factors and benchmark before attributing the problem to either one.
+
+### Architectural direction
+
+Prefer a gradual, modular approach rather than rewriting the whole application:
+
+| Component | Proposed direction |
+|---|---|
+| Microphone capture | Consider Rust for reliable, low-overhead real-time capture |
+| Audio pipeline and buffering | Consider Rust for streaming, resampling, and event-driven coordination |
+| Wake-word detection | Use a dedicated local wake-word engine such as openWakeWord; verify model support for the chosen wake phrase |
+| Voice activity detection | Evaluate Silero VAD |
+| Speech recognition | Keep faster-whisper initially; benchmark model size and CPU/GPU execution |
+| Agent and reasoning | Retain the existing Qwen/Ollama integration |
+| Command execution | Retain the existing Python and Docker integration |
+| Text-to-speech | Retain the existing Piper integration |
+
+### Important performance distinction
+
+Rust can improve the application-side audio infrastructure: capture, buffering, concurrency, event handling, and process coordination. It does not automatically make neural speech recognition faster. STT latency and accuracy depend heavily on the inference runtime, model, hardware acceleration, and model size. Measure these independently before deciding whether STT itself should move to a different runtime or language.
+
+### Suggested implementation sequence
+
+1. Establish a baseline on the older laptop and, if available, a newer target machine.
+2. Measure wake-word detection, end-of-speech delay, transcription latency, transcription accuracy, memory use, and total time from speech ending to agent response.
+3. Replace repeated Whisper-based wake-word transcription with a dedicated wake-word detector.
+4. Introduce streaming audio capture and VAD with a small pre-roll buffer so the beginning of speech is not lost.
+5. Benchmark faster-whisper configurations on the actual target hardware.
+6. If profiling shows audio capture or orchestration overhead is significant, extract that layer behind a small interface and implement it in Rust.
+7. Keep Python AI integrations and command execution working until there is a measured reason to replace them.
+
+### Design principles
+
+- Avoid a line-by-line rewrite solely for the sake of using Rust.
+- Keep clear boundaries between audio input, wake detection, speech segmentation, transcription, agent reasoning, command execution, and speech output.
+- Keep audio processing local unless a deliberate future design decision says otherwise.
+- Preserve the existing text-mode workflow and agent behavior while improving voice mode.
+- Treat the old laptop as a useful low-end compatibility test, but do not assume it represents the final deployment hardware.
+- Make hardware-specific choices configurable rather than hard-coded.
+
+### Decision to revisit
+
+Decide whether the long-term target is the old laptop or a newer machine. This determines how aggressively to optimise for CPU-only inference, memory use, and small models. Also confirm whether voice input needs English only or both Danish and English.
