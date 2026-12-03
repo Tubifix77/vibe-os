@@ -28,7 +28,6 @@ pub struct StreamingResampler {
     total_input: u64,
     next_output: u64,
     radius: i64,
-    cutoff: f64,
     // Coefficients repeat with the rational resampling phase. Precomputing
     // them removes 65 window/sinc/trigonometric evaluations per output sample.
     kernel_phases: Vec<Vec<f64>>,
@@ -85,7 +84,6 @@ impl StreamingResampler {
             total_input: 0,
             next_output: 0,
             radius,
-            cutoff,
             kernel_phases,
             finished: false,
         })
@@ -355,6 +353,16 @@ mod tests {
             output.extend(resampler.finish());
             assert_eq!(output.len(), 4_000, "unexpected duration at {rate} Hz");
             assert!(output.iter().all(|sample| sample.is_finite()));
+        }
+    }
+
+    #[test]
+    fn precomputed_kernel_count_matches_rational_phase_period() {
+        let cases = [(44_100, 160), (48_000, 1), (96_000, 1), (8_000, 2)];
+        for (input_rate, expected_phases) in cases {
+            let resampler = StreamingResampler::new(input_rate, 16_000).unwrap();
+            assert_eq!(resampler.kernel_phases.len(), expected_phases);
+            assert!(resampler.kernel_phases.iter().all(|phase| phase.len() == 65));
         }
     }
 
