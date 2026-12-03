@@ -51,6 +51,20 @@ class VoiceBenchmarkTests(unittest.TestCase):
             voice_benchmark.sidecar_cpu_delta((123, None), (123, 4.0))
         )
 
+    def test_system_memory_metadata_is_optional_and_failure_safe(self):
+        old_psutil = voice_benchmark.psutil
+        try:
+            voice_benchmark.psutil = None
+            self.assertIsNone(voice_benchmark.system_memory_total_mb())
+            voice_benchmark.psutil = type(
+                "BrokenPsutil", (), {"virtual_memory": staticmethod(
+                    lambda: (_ for _ in ()).throw(RuntimeError("unavailable"))
+                )}
+            )()
+            self.assertIsNone(voice_benchmark.system_memory_total_mb())
+        finally:
+            voice_benchmark.psutil = old_psutil
+
     def test_process_memory_snapshot_reports_python_and_rust_rss(self):
         class FakeProcess:
             def __init__(self, pid):
