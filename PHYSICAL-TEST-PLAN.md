@@ -26,7 +26,7 @@ For repeatable voice-only measurements, run:
 python scripts/voice_benchmark.py --count 10 --output logs/voice-benchmark-default.jsonl
 ```
 
-The benchmark does not start the agent, Docker, Ollama, or Piper. It records the active audio backend, resampling time, wake-engine CPU time, Whisper wake inference time, command capture time, captured audio duration, command transcription time, and the recognized command.
+The benchmark does not start the agent, Docker, Ollama, or Piper. Each JSONL file begins with a session record containing the Python version, operating system/platform, requested audio and VAD backends, whether Porcupine is configured (never the AccessKey), and sample count. Each interaction then records the active audio backend, resampling time, wake-engine CPU time, Whisper wake inference time, command capture time, captured audio duration, command transcription time, and recognized command.
 
 ## 2. Baseline: existing fallback path
 
