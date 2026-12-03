@@ -17,8 +17,12 @@ BINARY_NAME = "vibeos-audio.exe" if os.name == "nt" else "vibeos-audio"
 EXECUTABLE = ROOT / "rust" / "target" / "release" / BINARY_NAME
 
 
-def run_valid_stream():
-    samples = [0.5 * math.sin(2.0 * math.pi * 440.0 * i / 44_100) for i in range(44_100)]
+def run_valid_stream(duration_seconds):
+    input_count = int(44_100 * duration_seconds)
+    samples = [
+        0.5 * math.sin(2.0 * math.pi * 440.0 * i / 44_100)
+        for i in range(input_count)
+    ]
     payload = struct.pack(f"<{len(samples)}f", *samples)
     process = subprocess.Popen(
         [str(EXECUTABLE)],
@@ -70,8 +74,11 @@ def run_valid_stream():
     output = b"".join(output_parts)
     if return_code != 0:
         raise RuntimeError(f"sidecar exited {return_code}: {stderr.decode(errors='replace')}")
-    if len(output) != 16_000 * 4:
-        raise RuntimeError(f"expected 16000 output samples, received {len(output) // 4}")
+    expected_count = math.ceil(input_count * 16_000 / 44_100)
+    if len(output) != expected_count * 4:
+        raise RuntimeError(
+            f"expected {expected_count} output samples, received {len(output) // 4}"
+        )
     values = struct.unpack(f"<{len(output) // 4}f", output)
     if not all(math.isfinite(value) for value in values):
         raise RuntimeError("sidecar emitted a non-finite output sample")
@@ -107,7 +114,8 @@ def main():
     if not EXECUTABLE.is_file():
         print(f"Rust sidecar not found: {EXECUTABLE}", file=sys.stderr)
         return 2
-    run_valid_stream()
+    for duration in (0.1, 1.0, 3.0):
+        run_valid_stream(duration)
     run_invalid_input_checks()
     print("Rust sidecar protocol integration checks passed.")
     return 0
