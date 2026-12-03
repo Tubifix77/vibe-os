@@ -47,6 +47,11 @@ impl StreamingResampler {
         let radius = 32_i64;
         let cutoff = 0.45 * ratio.min(1.0);
         let phase_count = output_rate / greatest_common_divisor(input_rate, output_rate);
+        // Keep precomputed kernels bounded for unusual, nearly-coprime rate
+        // pairs. The application uses 16 kHz output (at most 16,000 phases).
+        if phase_count > 16_384 {
+            return Err("resampling ratio requires more than 16384 filter phases");
+        }
         let mut kernel_phases = Vec::with_capacity(phase_count as usize);
         for phase in 0..phase_count {
             let remainder = (
@@ -591,6 +596,7 @@ mod tests {
     fn rejects_invalid_sample_rates_and_frame_sizes() {
         assert!(StreamingResampler::new(0, 16_000).is_err());
         assert!(StreamingResampler::new(44_100, 0).is_err());
+        assert!(StreamingResampler::new(191_999, 192_000).is_err());
         assert!(FrameBuffer::new(0).is_err());
         assert!(SpeechSegmenter::new(0, 3, 15, 150, 0.02).is_err());
         assert!(SpeechSegmenter::new(1600, 3, 0, 150, 0.02).is_err());
