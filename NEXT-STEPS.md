@@ -218,7 +218,7 @@ Decide whether the long-term target is the old laptop or a newer machine. This d
 
 ### Validation still required
 
-These changes have been committed but have not been run against the user's actual microphone, drivers, or target hardware. Run the unit tests locally or review the GitHub Actions result, then use `PHYSICAL-TEST-PLAN.md` and `scripts/voice_benchmark.py` to test both voice input and the complete application on the target machine. Specifically check same-utterance wake-and-command, wake phrase alone followed by a separate command, first-word clipping, background noise, and microphone overflow.
+No CI result is required to continue development, and no one should wait for GitHub Actions. The assistant environment does not have a Rust compiler, so compilation and executable tests must be run locally later with OpenCode. The new `scripts/validate_local.ps1` runs Python syntax checks, Python regression tests, Rust formatting, Rust unit tests, and a Rust release build where the toolchains are installed. See `OPENCODE-LOCAL-VALIDATION.md` for the exact handoff instructions. These checks do not require a microphone. Physical validation remains a separate final phase using `PHYSICAL-TEST-PLAN.md` and `scripts/voice_benchmark.py`.
 
 ### Rust sidecar implementation (in progress)
 
@@ -232,8 +232,15 @@ An isolated Rust audio crate now lives in `rust/`, alongside the Python implemen
 - Added Rust unit tests for duration, live frame output, chunk-boundary invariance, bounded memory, passband response, anti-alias filtering, frame buffering, level measurement, and command segmentation, plus Python tests for the subprocess bridge and fallback.
 - Added a cross-platform GitHub Actions job to format, test, and build the Rust crate on Linux and Windows.
 
-The Rust code has not yet been compiled in this environment because the Rust toolchain is unavailable here. CI must verify compilation and unit tests before treating this sidecar as validated. The default Python audio path remains unchanged.
+The Rust code has not yet been compiled in this environment because the Rust toolchain is unavailable here. Treat it as unverified until OpenCode runs the local formatting, test, and release-build commands. GitHub Actions is optional and is not a blocker. The default Python audio path remains unchanged.
 
 ### Next engineering step
 
-Run the new Rust CI job, then compare the Rust and SciPy backends on the actual microphone using the physical test plan. Only consider making Rust the default after audio quality, frame timing, stability, and end-to-end voice behaviour are confirmed. Keep Ollama, Docker, the agent prompt, and Piper unchanged.
+First ask OpenCode to run `scripts/validate_local.ps1` and fix any genuine local compile or test failures without weakening tests or changing defaults. Do not start microphone testing yet. Collect all physical checks for the final hardware-validation phase, then compare Rust and SciPy on the actual microphone. Only consider making Rust the default after audio quality, frame timing, stability, and end-to-end voice behaviour are confirmed. Keep Ollama, Docker, the agent prompt, and Piper unchanged.
+
+
+### Local validation handoff
+
+- `scripts/validate_local.ps1` is the repeatable Windows/PowerShell entry point for offline checks.
+- `OPENCODE-LOCAL-VALIDATION.md` gives OpenCode the scope, commands, failure-handling rules, and explicit instruction to defer microphone tests.
+- No paid GitHub Actions run or remote CI response is needed to continue coding.
