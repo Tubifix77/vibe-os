@@ -45,11 +45,13 @@ Keep the voice engine as a separate input layer. The agent should continue recei
 
 ### 1. Replace Whisper-based wake-word detection
 
-Use **openWakeWord** for local wake-word detection instead of repeatedly transcribing two-second audio chunks with Whisper Tiny.
+Prefer a dedicated on-device wake-word engine over repeatedly transcribing speech candidates with Whisper Tiny. The first optional integration is **Picovoice Porcupine**, which ships a built-in "Computer" keyword and runs detection locally.
 
 - Start with a supported pre-trained wake-word model if it fits the desired activation phrase.
 - Verify whether "Computer" is available as a suitable model; if not, evaluate training/custom-model options or another wake-word engine.
-- A community "Computer" model is listed at [openWakeWord's model library](https://openwakeword.com/library/2333), but its published benchmark reports 55.6% recall and 6.37 false activations per hour at threshold 0.5. Do not adopt it as-is; that miss/false-trigger rate is not a good replacement for the current wake path.
+- Porcupine's built-in "Computer" keyword is integrated as an optional backend. It requires the `pvporcupine` package and a Picovoice AccessKey supplied through `PICOVOICE_ACCESS_KEY`; the inference itself runs on-device. See the [official Python quick start](https://picovoice.ai/docs/quick-start/porcupine-python/) and [Porcupine overview](https://picovoice.ai/docs/porcupine/).
+- If the key is absent, the package is missing, or initialization fails, VibeOS automatically falls back to the existing Whisper Tiny wake detector. No key is hard-coded or committed.
+- A community "Computer" openWakeWord model is also listed at [openWakeWord's model library](https://openwakeword.com/library/2333), but its published benchmark reports 55.6% recall and 6.37 false activations per hour at threshold 0.5. Do not adopt it as-is; that miss/false-trigger rate is not a good replacement for the current wake path.
 - Keep wake detection independent of the command transcription model.
 - Add a confidence threshold and a short cooldown to reduce false activations and repeated triggers.
 
@@ -196,12 +198,13 @@ Decide whether the long-term target is the old laptop or a newer machine. This d
 
 - Preserved the original Python modules under `legacy/vibe_os/` for reference.
 - Kept the active application modules, configuration values, agent loop, Ollama model, Docker sandbox, and Piper TTS in place.
-- Reworked `vibe_os/stt.py` to use a persistent `sounddevice.InputStream` with short reads instead of repeatedly starting blocking `sd.rec()` recordings.
+- Reworked `vibe_os/stt.py` to use short reads from `sounddevice.InputStream` instead of repeatedly starting blocking `sd.rec()` recordings.
+- Added optional Porcupine on-device detection for the built-in "Computer" wake phrase. The fallback Whisper Tiny path remains available without an AccessKey. Added `requirements-wakeword.txt` and documented environment-variable setup.
 - Added speech gating so Whisper Tiny is run on detected speech candidates rather than continuously transcribing silence.
 - Replaced general-purpose resampling with `scipy.signal.resample_poly` for the fixed 44.1 kHz to 16 kHz conversion.
 - Kept the existing `Computer` wake phrase, Tiny/Base Whisper model choices, CPU int8 configuration, English transcription, 0.02 threshold, 1.5-second command silence setting, and 15-second command cap.
 - Fixed the wake-to-command hand-off: if the user says "Computer, do this" in one uninterrupted utterance, the wake listener retains the full utterance and the existing Base model transcribes it as the command. Tiny is used only to gate wake detection; Base gets a second chance if Tiny missed command words.
-- The wake listener continues capturing after detecting "Computer" mid-utterance, rather than truncating a long inline command at its six-second wake-candidate evaluation window. It retains the existing 15-second maximum.
+- Both wake paths retain audio after detecting "Computer". The Whisper path continues capturing after detection mid-utterance rather than truncating a long inline command at its six-second candidate evaluation window. The existing 15-second maximum is retained.
 - Replaced floating-point elapsed-time loops with integer frame counters so the 15-second maximum and silence boundaries do not drift by extra frames.
 - Added unit regression tests for wake-phrase parsing, inline-audio hand-off, long utterance retention, 44.1 kHz-to-16 kHz frame sizing, and command-capture pre-roll/silence boundaries in `tests/test_stt.py`.
 - Added parser regression tests in `tests/test_parser.py` and configuration-default tests in `tests/test_config.py`.
