@@ -75,8 +75,8 @@ class WakePhraseCarryOverTests(unittest.TestCase):
     def test_wake_detection_keeps_audio_after_six_second_candidate_window(self):
         quiet = np.zeros(1600, dtype=np.float32)
         speech = np.full(1600, 0.1, dtype=np.float32)
-        # Three pre-roll frames, enough speech to reach the six-second
-        # candidate check, more command speech, then 0.6 seconds of silence.
+        # Three pre-roll frames (two quiet plus the first speech frame), enough
+        # speech to reach the six-second candidate check, then trailing audio.
         frames = [quiet] * 3 + [speech] * 60 + [quiet] * 6
         stt._pending_command_audio = None
         with patch.object(stt, "_get_wake_model", return_value=object()), patch.object(
@@ -86,8 +86,8 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         ), patch.object(stt, "transcribe", return_value="Computer"):
             input_stream.return_value.__enter__.return_value = object()
             self.assertTrue(stt.wait_for_wake())
-        # 3 pre-roll + 60 speech + 6 trailing-silence frames are retained.
-        self.assertEqual(stt._pending_command_audio.size, 69 * 1600)
+        # 2 quiet pre-roll + 60 speech + 6 trailing-silence frames are retained.
+        self.assertEqual(stt._pending_command_audio.size, 68 * 1600)
 
     def test_audio_frame_resamples_from_44100_to_16000(self):
         class FakeStream:
