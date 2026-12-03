@@ -183,9 +183,18 @@ def _peak(audio):
     return float(np.max(np.abs(audio))) if audio.size else 0.0
 
 
+def _wake_phrase_match(transcript):
+    """Match the wake phrase at the start, not incidental mentions in a command."""
+    return re.match(
+        r"^\s*(?:hey[\s,]+)?computer\b",
+        transcript or "",
+        flags=re.IGNORECASE,
+    )
+
+
 def _command_after_wake(transcript):
-    """Return any words spoken after the wake phrase in the same utterance."""
-    match = re.search(r"\bcomputer\b", transcript or "", flags=re.IGNORECASE)
+    """Return words after a leading wake phrase in the same utterance."""
+    match = _wake_phrase_match(transcript)
     if not match:
         return ""
     return transcript[match.end():].lstrip(" ,.!?:;-").strip()
@@ -395,7 +404,7 @@ def wait_for_wake():
                 _last_metrics["wake_inference_seconds"] += (
                     time.perf_counter() - inference_started
                 )
-                if WAKE_WORD in heard.lower():
+                if _wake_phrase_match(heard):
                     wake_detected = True
                     # If the phrase has already ended, hand off immediately.
                     # Otherwise the loop above keeps collecting the full utterance.
@@ -432,11 +441,11 @@ def listen_command():
         _last_metrics["command_transcription_seconds"] += (
             time.perf_counter() - inference_started
         )
-        if WAKE_WORD in inline_transcript.lower():
+        if _wake_phrase_match(inline_transcript):
             inline_command = _command_after_wake(inline_transcript)
         else:
             # Some recognizers omit the wake phrase from the final transcript.
-            # Tiny/Porcupine already confirmed it, so treat this as the command.
+            # The wake engine already confirmed it, so treat this as the command.
             inline_command = inline_transcript
         if inline_command:
             return inline_command
