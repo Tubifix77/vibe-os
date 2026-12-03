@@ -140,7 +140,7 @@ python -m pip install -r requirements-dev.txt
 .\scripts\validate_local.ps1
 ```
 
-The local validation script runs Python syntax checks and regression tests, then Rust formatting, unit tests, and a release build when Cargo is installed. It does not need a microphone, Ollama, Docker, or Piper. See [OPENCODE-LOCAL-VALIDATION.md](OPENCODE-LOCAL-VALIDATION.md) for the later OpenCode handoff. You do not need to wait for GitHub Actions.
+The local validation script runs Python syntax checks and regression tests, then Rust formatting, unit tests, and a release build when Cargo is installed. It does not need a microphone, Ollama, Docker, or Piper. See [OPENCODE-LOCAL-VALIDATION.md](OPENCODE-LOCAL-VALIDATION.md) for the later OpenCode handoff and [TEST-LEDGER.md](TEST-LEDGER.md) for the consolidated automated, integration, and physical test checklist. Do not mark checks complete until actually run. You do not need to wait for GitHub Actions.
 
 The test suite mocks microphone I/O; it does not require an actual microphone. GitHub Actions runs the same tests on pushes to `main` and pull requests.
 
