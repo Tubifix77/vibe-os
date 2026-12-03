@@ -9,6 +9,8 @@ or Piper, so its measurements isolate the microphone/wake/STT stages.
 
 import argparse
 import json
+import os
+import platform
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -40,6 +42,22 @@ def main():
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         output = args.output.open("a", encoding="utf-8")
+
+    session = {
+        "type": "session",
+        "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "python_version": platform.python_version(),
+        "platform": platform.platform(),
+        "requested_audio_backend": os.environ.get("VIBEOS_AUDIO_BACKEND", "scipy"),
+        "requested_vad_backend": os.environ.get("VIBEOS_VAD", "amplitude"),
+        "porcupine_configured": bool(os.environ.get("PICOVOICE_ACCESS_KEY", "").strip()),
+        "sample_count": count,
+    }
+    session_line = json.dumps(session, ensure_ascii=False)
+    print(session_line, flush=True)
+    if output:
+        output.write(session_line + "\n")
+        output.flush()
 
     print(f"Collecting {count} voice interactions. Say 'Computer' and a command.")
     print("Say 'Computer, stop benchmark' to finish early. Press Ctrl+C to stop.")
