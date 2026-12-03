@@ -251,13 +251,13 @@ def main():
     )
     args = parser.parse_args()
     count = args.count
+    stt_runtime_options = stt._stt_runtime_options()
 
     output = None
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         output = args.output.open("a", encoding="utf-8")
 
-    stt_runtime_options = stt._stt_runtime_options()
     session = {
         "type": "session",
         "timestamp": datetime.now().astimezone().isoformat(timespec="seconds"),
