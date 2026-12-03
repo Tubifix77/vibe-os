@@ -118,6 +118,21 @@ class WakePhraseCarryOverTests(unittest.TestCase):
         # 2 quiet pre-roll + 60 speech + 6 trailing-silence frames are retained.
         self.assertEqual(stt._pending_command_audio.size, 68 * 1600)
 
+    def test_live_porcupine_failure_falls_back_to_whisper_tiny(self):
+        quiet = np.zeros(1600, dtype=np.float32)
+        speech = np.full(1600, 0.1, dtype=np.float32)
+        frames = [quiet] * 3 + [speech] * 60 + [quiet] * 6
+        with patch.object(stt, "_get_porcupine", return_value=object()), patch.object(
+            stt, "_wait_for_wake_porcupine", side_effect=RuntimeError("test failure")
+        ), patch.object(stt, "_get_wake_model", return_value=object()), patch.object(
+            stt, "_get_vad", return_value=None
+        ), patch.object(stt.sd, "InputStream") as input_stream, patch.object(
+            stt, "_read_frame", side_effect=frames
+        ), patch.object(stt, "transcribe", return_value="Computer"):
+            input_stream.return_value.__enter__.return_value = object()
+            self.assertTrue(stt.wait_for_wake())
+        self.assertEqual(stt.get_last_metrics()["wake_backend"], "whisper-tiny")
+
     def test_porcupine_path_buffers_required_frame_sizes_and_captures_command(self):
         class FakePorcupine:
             sample_rate = stt.RATE
