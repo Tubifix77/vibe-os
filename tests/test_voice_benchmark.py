@@ -18,6 +18,18 @@ class VoiceBenchmarkTests(unittest.TestCase):
                 with self.assertRaises(argparse.ArgumentTypeError):
                     voice_benchmark.positive_int(value)
 
+    def test_interaction_record_can_redact_recognized_command(self):
+        source = {"sample": 1, "command": "private spoken text", "wake_wait_seconds": 2.0}
+
+        redacted = voice_benchmark.interaction_record(source, redact_command=True)
+
+        self.assertEqual(redacted["command"], "[redacted]")
+        self.assertEqual(source["command"], "private spoken text")
+        self.assertEqual(
+            voice_benchmark.interaction_record(source)["command"],
+            "private spoken text",
+        )
+
     def test_summary_reports_mean_median_minimum_and_maximum(self):
         results = [
             {
