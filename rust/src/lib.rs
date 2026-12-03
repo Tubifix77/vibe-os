@@ -44,7 +44,8 @@ impl StreamingResampler {
 
     /// Append input samples and return all output samples currently available.
     pub fn push(&mut self, input: &[f32]) -> Vec<f32> {
-        self.samples.extend(input.iter().copied());
+        // A single corrupt/non-finite sample must not poison an entire stream.
+        self.samples.extend(input.iter().copied().map(clean_sample));
         self.total_input += input.len() as u64;
         self.produce(None)
     }
@@ -127,6 +128,10 @@ pub struct AudioLevel {
     pub is_speech: bool,
 }
 
+fn clean_sample(sample: f32) -> f32 {
+    if sample.is_finite() { sample.clamp(-1.0, 1.0) } else { 0.0 }
+}
+
 pub fn measure_level(samples: &[f32], threshold: f32) -> AudioLevel {
     if samples.is_empty() {
         return AudioLevel { peak: 0.0, rms: 0.0, is_speech: false };
@@ -134,7 +139,7 @@ pub fn measure_level(samples: &[f32], threshold: f32) -> AudioLevel {
     let mut peak = 0.0_f32;
     let mut sum_squares = 0.0_f64;
     for &sample in samples {
-        let value = sample.clamp(-1.0, 1.0);
+        let value = clean_sample(sample);
         peak = peak.max(value.abs());
         sum_squares += (value as f64) * (value as f64);
     }
@@ -225,12 +230,12 @@ impl SpeechSegmenter {
                 if self.pre_roll.len() == self.pre_roll_limit {
                     self.pre_roll.pop_front();
                 }
-                self.pre_roll.push_back(frame.to_vec());
+                self.pre_roll.push_back(frame.iter().copied().map(clean_sample).collect());
             }
             if speech {
                 self.started = true;
                 if self.pre_roll_limit == 0 {
-                    self.captured.extend_from_slice(frame);
+                    self.captured.extend(frame.iter().copied().map(clean_sample));
                 } else {
                     for buffered in self.pre_roll.drain(..) {
                         self.captured.extend(buffered);
@@ -241,7 +246,7 @@ impl SpeechSegmenter {
                 return Ok(Some(Vec::new()));
             }
         } else {
-            self.captured.extend_from_slice(frame);
+            self.captured.extend(frame.iter().copied().map(clean_sample));
             if speech {
                 self.silent_frames = 0;
             } else {
@@ -421,6 +426,25 @@ mod tests {
         let captured = segmenter.push_frame(&[0.1, 0.1]).unwrap().unwrap();
         assert_eq!(captured.len(), 6);
         assert_eq!(segmenter.frames_seen(), 3);
+    }
+
+    #[test]
+    fn non_finite_audio_samples_are_treated_as_silence() {
+        let level = measure_level(&[f32::NAN, f32::INFINITY, f32::NEG_INFINITY], 0.02);
+        assert_eq!(level, AudioLevel { peak: 0.0, rms: 0.0, is_speech: false });
+
+        let mut resampler = StreamingResampler::new(16_000, 16_000).unwrap();
+        let output = resampler.push(&[f32::NAN, f32::INFINITY, f32::NEG_INFINITY, 0.25]);
+        assert!(output.iter().all(|sample| sample.is_finite()));
+        assert!(output.iter().all(|sample| sample.abs() <= 1.0));
+    }
+
+    #[test]
+    fn segmenter_sanitizes_corrupt_samples_in_captured_audio() {
+        let mut segmenter = SpeechSegmenter::new(2, 1, 1, 4, 0.02).unwrap();
+        assert!(segmenter.push_frame(&[f32::NAN, f32::INFINITY]).unwrap().is_none());
+        let captured = segmenter.push_frame(&[0.1, 0.1]).unwrap().unwrap();
+        assert_eq!(captured, vec![0.0, 0.0, 0.1, 0.1]);
     }
 
     #[test]
