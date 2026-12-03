@@ -1,0 +1,4 @@
+# Optional CPU-light speech boundary detector.
+# Enable with VIBEOS_VAD=webrtcvad before launching VibeOS.
+-r requirements.txt
+webrtcvad-wheels
