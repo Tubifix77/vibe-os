@@ -37,7 +37,7 @@ The vibeos-audio executable is a small pipe-compatible prototype:
 - stdout: little-endian mono f32 samples at 16,000 Hz.
 - stderr: diagnostics only.
 - Optional argument: --input-rate 48000 (or another supported rate).
-- EOF flushes the FIR tail; an incomplete 4-byte sample is reported as an error.
+- EOF finalizes the stream; an incomplete 4-byte sample is reported as an error.
 
 A future Python adapter can start this process only when explicitly configured,
 stream raw float32 frames to stdin, read converted frames from stdout, and fall
