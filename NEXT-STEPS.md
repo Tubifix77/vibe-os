@@ -209,7 +209,7 @@ Decide whether the long-term target is the old laptop or a newer machine. This d
 - Added unit regression tests for wake-phrase parsing, inline-audio hand-off, long utterance retention, Porcupine frame buffering and fallback, WebRTC VAD frame format, 44.1 kHz-to-16 kHz frame sizing, and command-capture pre-roll/silence boundaries in `tests/test_stt.py`.
 - Added parser regression tests in `tests/test_parser.py` and configuration-default tests in `tests/test_config.py`.
 - Added runtime and development dependency manifests, a lightweight test dependency manifest, and a GitHub Actions workflow for syntax checks and unit tests on Linux and Windows.
-- The Python suite now contains 36 regression tests across speech input, the Rust process adapter, parser behaviour, and configuration defaults. The Rust crate adds 9 unit tests for signal processing and streaming behaviour.
+- The Python suite now contains 37 regression tests across speech input, the Rust process adapter, parser behaviour, and configuration defaults. The Rust crate adds 9 unit tests for signal processing and streaming behaviour.
 - Added per-stage timing metrics for wake-engine processing, Whisper wake inference, command capture, captured audio duration, and command transcription.
 - Added `scripts/voice_benchmark.py` to collect repeatable JSONL measurements without starting Ollama, Docker, the agent, or Piper.
 - Added `PHYSICAL-TEST-PLAN.md` with baseline, Porcupine, WebRTC VAD, and full-application validation steps.
