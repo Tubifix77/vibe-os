@@ -39,6 +39,7 @@ _pending_command_audio = None
 _audio_overflow_warning_emitted = False
 _vad = None
 _vad_initialized = False
+_vad_warning_emitted = False
 _last_metrics = {}
 _rust_resampler = None
 _rust_backend_disabled = False
@@ -209,16 +210,31 @@ def _get_vad():
 
 def _is_speech(audio, vad=None):
     """Classify a 100 ms frame using WebRTC VAD or the legacy level threshold."""
+    global _vad, _vad_initialized, _vad_warning_emitted
     if vad is None:
         return _peak(audio) >= SILENCE_THRESHOLD
 
     pcm = np.clip(np.rint(audio * 32767.0), -32768, 32767).astype(np.int16)
     vad_frame_samples = int(RATE * 0.02)  # WebRTC VAD accepts 10/20/30 ms frames.
-    for start in range(0, pcm.size - vad_frame_samples + 1, vad_frame_samples):
-        frame = pcm[start:start + vad_frame_samples]
-        if vad.is_speech(frame.tobytes(), RATE):
-            return True
-    return False
+    try:
+        for start in range(0, pcm.size - vad_frame_samples + 1, vad_frame_samples):
+            frame = pcm[start:start + vad_frame_samples]
+            if vad.is_speech(frame.tobytes(), RATE):
+                return True
+        return False
+    except Exception as exc:
+        # A broken optional VAD must not stop microphone input. Disable it for
+        # this process and preserve the original amplitude-threshold fallback.
+        _vad = None
+        _vad_initialized = True
+        _last_metrics["vad_backend"] = "amplitude"
+        if not _vad_warning_emitted:
+            print(
+                f"WebRTC VAD failed during processing ({exc}); using amplitude threshold.",
+                flush=True,
+            )
+            _vad_warning_emitted = True
+        return _peak(audio) >= SILENCE_THRESHOLD
 
 
 def _get_wake_model():
