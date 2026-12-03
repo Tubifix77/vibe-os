@@ -504,6 +504,14 @@ class WakePhraseCarryOverTests(unittest.TestCase):
                 {"device": "cuda", "compute_type": "float16"},
             )
 
+    def test_invalid_stt_runtime_is_rejected_before_wake_engine_initialization(self):
+        with patch.dict(
+            stt.os.environ, {"VIBEOS_STT_DEVICE": "invalid"}, clear=True
+        ), patch.object(stt, "_get_porcupine") as porcupine:
+            with self.assertRaisesRegex(ValueError, "VIBEOS_STT_DEVICE"):
+                stt.wait_for_wake()
+        porcupine.assert_not_called()
+
     def test_stt_runtime_options_reject_unsupported_values(self):
         for environment, message in (
             ({"VIBEOS_STT_DEVICE": "tpu"}, "VIBEOS_STT_DEVICE"),
