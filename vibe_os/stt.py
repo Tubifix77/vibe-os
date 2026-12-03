@@ -254,6 +254,8 @@ def transcribe(audio, model):
 def _wait_for_wake_porcupine(engine):
     """Run Porcupine on 16 kHz frames and preserve the utterance after detection."""
     global _pending_command_audio
+    if "wake_engine_cpu_seconds" not in _last_metrics:
+        _reset_metrics("porcupine")
     history = deque(maxlen=10)  # one second of pre-roll at 100 ms per frame
     audio_buffer = np.zeros(0, dtype=np.int16)
     silence_limit = int(round(WAKE_SILENCE / FRAME_SECONDS))
@@ -415,6 +417,8 @@ def wait_for_wake():
 def listen_command():
     """Record and transcribe a command after the wake phrase."""
     global _pending_command_audio
+    if "command_transcription_seconds" not in _last_metrics:
+        _reset_metrics("unknown")
     pending_audio = _pending_command_audio
     _pending_command_audio = None
 
